@@ -7,6 +7,9 @@ class Serie(BaseModel):
     genre: str
     origine: str
     langue: str
-    parution: str
+    statut: str  # "Série finie" / "En cours"
     tags: list[str]
     resume: str
+
+    couverture: str | None = None
+    url: str | None = None

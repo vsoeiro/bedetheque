@@ -5,10 +5,12 @@ class Auteur(BaseModel):
     identifiant: int
     nom: str
     prenom: str | None = None
-    naissance: str | None = None
-    pays_naissance: str | None = None
 
+    naissance: str | None = None  # Birth year
+    nationalite: str | None = None  # Birth country/nationality
     deces: str | None = None
-    nationalite: str | None = None
+
     biographie: str | None = None
-    biographie_abregee: str | None = None
+
+    photo: str | None = None
+    url: str | None = None
