@@ -7,9 +7,27 @@ from .base import BaseParser
 
 
 class AuteurParser(BaseParser[Auteur]):
-    """Parser for author pages on bedetheque.com."""
+    """
+    Parser for author pages on bedetheque.com.
+
+    Extracts author information from HTML content including
+    name, biography, birth info, and photo URL.
+    """
 
     def parse(self, html: str) -> Auteur:
+        """
+        Parse author HTML page and return Auteur model.
+
+        Parameters
+        ----------
+        html : str
+            The raw HTML content of the author page.
+
+        Returns
+        -------
+        Auteur
+            The parsed author data.
+        """
         soup = BeautifulSoup(html, "lxml")
 
         # Extract ID from URL in page

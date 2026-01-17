@@ -7,9 +7,27 @@ from .base import BaseParser
 
 
 class SerieParser(BaseParser[Serie]):
-    """Parser for series pages on bedetheque.com."""
+    """
+    Parser for series pages on bedetheque.com.
+
+    Extracts series information from HTML content including
+    title, genre, status, tags, and cover image.
+    """
 
     def parse(self, html: str) -> Serie:
+        """
+        Parse series HTML page and return Serie model.
+
+        Parameters
+        ----------
+        html : str
+            The raw HTML content of the series page.
+
+        Returns
+        -------
+        Serie
+            The parsed series data.
+        """
         soup = BeautifulSoup(html, "lxml")
 
         identifiant = self._extract_id(soup)

@@ -3,7 +3,22 @@ from pathlib import Path
 
 
 class Database:
-    """SQLite database connection manager."""
+    """
+    SQLite database connection manager.
+
+    Manages connection lifecycle and schema initialization for the
+    bedetheque SQLite database.
+
+    Parameters
+    ----------
+    db_path : str or Path, optional
+        Path to the SQLite database file. Default is "bedetheque.db".
+
+    Examples
+    --------
+    >>> with Database() as db:
+    ...     db.init_schema()
+    """
 
     def __init__(self, db_path: str | Path = "bedetheque.db"):
         self.db_path = Path(db_path)
@@ -16,19 +31,38 @@ class Database:
         return self._connection
 
     def connect(self) -> sqlite3.Connection:
-        """Connect to the database."""
+        """
+        Connect to the database.
+
+        Returns
+        -------
+        sqlite3.Connection
+            The database connection object.
+        """
         self._connection = sqlite3.connect(self.db_path)
         self._connection.row_factory = sqlite3.Row
         return self._connection
 
     def close(self) -> None:
-        """Close the database connection."""
+        """
+        Close the database connection.
+
+        Safely closes the connection if one exists.
+        """
         if self._connection:
             self._connection.close()
             self._connection = None
 
     def init_schema(self) -> None:
-        """Create tables if they don't exist."""
+        """
+        Create database tables if they don't exist.
+
+        Creates the following tables:
+        - auteurs: Author information
+        - series: Comic book series
+        - albums: Individual comic books
+        - album_auteurs: Author-album relationships
+        """
         cursor = self.connection.cursor()
 
         # Auteurs table

@@ -48,12 +48,17 @@ class BedethequeSession:
         follow_redirects: bool = True,
         extra_headers: dict[str, str] | None = None,
     ) -> None:
-        """Initialize the HTTP session.
+        """
+        Initialize the HTTP session.
 
-        Args:
-            timeout: Request timeout in seconds.
-            follow_redirects: Whether to follow redirects automatically.
-            extra_headers: Additional headers to merge with defaults.
+        Parameters
+        ----------
+        timeout : float, optional
+            Request timeout in seconds. Default is 30.0.
+        follow_redirects : bool, optional
+            Whether to follow redirects automatically. Default is True.
+        extra_headers : dict[str, str] or None, optional
+            Additional headers to merge with defaults.
         """
         headers = self.DEFAULT_HEADERS.copy()
         if extra_headers:
@@ -90,15 +95,22 @@ class BedethequeSession:
         params: dict[str, str] | None = None,
         headers: dict[str, str] | None = None,
     ) -> httpx.Response:
-        """Perform a GET request.
+        """
+        Perform a GET request.
 
-        Args:
-            path: Path relative to the base URL.
-            params: Query string parameters.
-            headers: Additional headers for this request.
+        Parameters
+        ----------
+        path : str
+            Path relative to the base URL.
+        params : dict[str, str] or None, optional
+            Query string parameters.
+        headers : dict[str, str] or None, optional
+            Additional headers for this request.
 
-        Returns:
-            httpx Response object.
+        Returns
+        -------
+        httpx.Response
+            The HTTP response object.
         """
         return await self._client.get(path, params=params, headers=headers)
 
@@ -111,33 +123,49 @@ class BedethequeSession:
         params: dict[str, str] | None = None,
         headers: dict[str, str] | None = None,
     ) -> httpx.Response:
-        """Perform a POST request.
+        """
+        Perform a POST request.
 
-        Args:
-            path: Path relative to the base URL.
-            data: Data to send as form-urlencoded.
-            json: Data to send as JSON.
-            params: Query string parameters.
-            headers: Additional headers for this request.
+        Parameters
+        ----------
+        path : str
+            Path relative to the base URL.
+        data : dict or None, optional
+            Data to send as form-urlencoded.
+        json : dict or None, optional
+            Data to send as JSON.
+        params : dict[str, str] or None, optional
+            Query string parameters.
+        headers : dict[str, str] or None, optional
+            Additional headers for this request.
 
-        Returns:
-            httpx Response object.
+        Returns
+        -------
+        httpx.Response
+            The HTTP response object.
         """
         return await self._client.post(
             path, data=data, json=json, params=params, headers=headers
         )
 
     async def fetch_page(self, path: str) -> str:
-        """Fetch a page and return its HTML content.
+        """
+        Fetch a page and return its HTML content.
 
-        Args:
-            path: Path relative to the base URL.
+        Parameters
+        ----------
+        path : str
+            Path relative to the base URL.
 
-        Returns:
+        Returns
+        -------
+        str
             HTML content of the page.
 
-        Raises:
-            httpx.HTTPStatusError: If the response indicates an HTTP error.
+        Raises
+        ------
+        httpx.HTTPStatusError
+            If the response indicates an HTTP error.
         """
         response = await self.get(path)
         response.raise_for_status()

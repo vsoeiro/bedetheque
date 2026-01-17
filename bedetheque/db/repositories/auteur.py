@@ -5,13 +5,29 @@ from .base import BaseRepository
 
 
 class AuteurRepository(BaseRepository[Auteur]):
-    """SQLite repository for Auteur entities."""
+    """
+    SQLite repository for Auteur entities.
+
+    Provides CRUD operations for author data persistence.
+
+    Parameters
+    ----------
+    db : Database
+        The database connection manager.
+    """
 
     def __init__(self, db: Database):
         self._db = db
 
     def save(self, entity: Auteur) -> None:
-        """Save or update an auteur (upsert)."""
+        """
+        Save or update an auteur (upsert).
+
+        Parameters
+        ----------
+        entity : Auteur
+            The auteur entity to save.
+        """
         cursor = self._db.connection.cursor()
         cursor.execute(
             """
@@ -34,7 +50,19 @@ class AuteurRepository(BaseRepository[Auteur]):
         self._db.connection.commit()
 
     def get_by_id(self, id: int) -> Auteur | None:
-        """Get auteur by ID."""
+        """
+        Get auteur by ID.
+
+        Parameters
+        ----------
+        id : int
+            The unique identifier of the auteur.
+
+        Returns
+        -------
+        Auteur or None
+            The auteur if found, None otherwise.
+        """
         cursor = self._db.connection.cursor()
         cursor.execute("SELECT * FROM auteurs WHERE identifiant = ?", (id,))
         row = cursor.fetchone()
@@ -43,13 +71,32 @@ class AuteurRepository(BaseRepository[Auteur]):
         return self._row_to_auteur(row)
 
     def get_all(self) -> list[Auteur]:
-        """Get all auteurs."""
+        """
+        Get all auteurs.
+
+        Returns
+        -------
+        list[Auteur]
+            List of all auteurs ordered by name.
+        """
         cursor = self._db.connection.cursor()
         cursor.execute("SELECT * FROM auteurs ORDER BY nom, prenom")
         return [self._row_to_auteur(row) for row in cursor.fetchall()]
 
     def delete(self, id: int) -> bool:
-        """Delete auteur by ID."""
+        """
+        Delete auteur by ID.
+
+        Parameters
+        ----------
+        id : int
+            The unique identifier of the auteur to delete.
+
+        Returns
+        -------
+        bool
+            True if the auteur was deleted, False otherwise.
+        """
         cursor = self._db.connection.cursor()
         cursor.execute("DELETE FROM auteurs WHERE identifiant = ?", (id,))
         self._db.connection.commit()
