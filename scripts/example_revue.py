@@ -24,7 +24,6 @@ async def main() -> None:
     
     async with BedethequeSession() as session:
         with Database() as db:
-            db.init_schema()
             scraper = RevueScraper(session, db)
             
             # Test listing
