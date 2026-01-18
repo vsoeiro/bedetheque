@@ -29,13 +29,24 @@ async def main():
     """
     url = "https://www.bedetheque.com/serie-17-BD-Tintin.html"
 
-    print(f"--- Scraping Series: {url} ---")
+    print(f"--- Scraping Series with Albums: {url} ---")
 
     async with BedethequeSession() as session:
         scraper = SerieScraper(session)
         serie = await scraper.get_by_url(url)
         
-        print(f"[OK] {serie.titre} (ID: {serie.identifiant})")
+        print(f"Parsed series: {serie.titre} (ID: {serie.identifiant})")
+        print(f"Found {len(serie.albums)} albums.")
+
+        if len(serie.albums) > 0:
+            first = serie.albums[0]
+            print(f"First album: {first.numero}. {first.titre} (ID: {first.identifiant})")
+            if first.scenario:
+                print(f"Scenario: {', '.join([a.nom for a in first.scenario])}")
+            if first.editeur:
+                print(f"Editeur: {first.editeur}")
+            if first.isbn:
+                print(f"ISBN: {first.isbn}")
 
 
 if __name__ == "__main__":

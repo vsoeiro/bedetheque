@@ -21,6 +21,8 @@ class SerieScraper(BaseScraper[Serie]):
         """
         Fetch series by ID.
 
+        Ensures the URL includes the `__10000` suffix to get all albums.
+
         Parameters
         ----------
         id : int
@@ -30,18 +32,15 @@ class SerieScraper(BaseScraper[Serie]):
         -------
         Serie
             The parsed series data.
-
-        Notes
-        -----
-        The URL requires a slug which we don't know.
-        We use a minimal URL pattern.
         """
-        url = f"{self.BASE_URL}/serie-{id}-BD-.html"
+        url = f"{self.BASE_URL}/serie-{id}-BD-__10000.html"
         return await self.scrape(url)
 
     async def get_by_url(self, url: str) -> Serie:
         """
         Fetch series by full URL.
+
+        Ensures the URL includes the `__10000` suffix to get all albums.
 
         Parameters
         ----------
@@ -53,4 +52,9 @@ class SerieScraper(BaseScraper[Serie]):
         Serie
             The parsed series data.
         """
+        if "__10000" not in url:
+            if url.endswith(".html"):
+                url = url.replace(".html", "__10000.html")
+            else:
+                url += "__10000"
         return await self.scrape(url)

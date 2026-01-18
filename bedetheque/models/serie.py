@@ -1,5 +1,7 @@
 from pydantic import BaseModel
 
+from .album import Album
+
 
 class Serie(BaseModel):
     identifiant: int
@@ -11,5 +13,6 @@ class Serie(BaseModel):
     tags: list[str]
     resume: str
 
+    albums: list[Album] = []
     couverture: str | None = None
     url: str | None = None

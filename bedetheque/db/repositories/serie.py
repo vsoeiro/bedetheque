@@ -24,6 +24,7 @@ class SerieRepository(BaseRepository[Serie]):
     def save(self, entity: Serie) -> None:
         """
         Save or update a serie (upsert).
+        Also saves associated albums.
 
         Parameters
         ----------
@@ -50,6 +51,13 @@ class SerieRepository(BaseRepository[Serie]):
                 entity.url,
             ),
         )
+        
+        # Save associated albums
+        from .album import AlbumRepository
+        album_repo = AlbumRepository(self._db)
+        for album in entity.albums:
+            album_repo.save(album)
+
         self._db.connection.commit()
 
     def get_by_id(self, id: int) -> Serie | None:
@@ -106,8 +114,15 @@ class SerieRepository(BaseRepository[Serie]):
         return cursor.rowcount > 0
 
     def _row_to_serie(self, row) -> Serie:
+        identifiant = row["identifiant"]
+        
+        # Load albums
+        from .album import AlbumRepository
+        album_repo = AlbumRepository(self._db)
+        albums = album_repo.get_by_serie(identifiant)
+
         return Serie(
-            identifiant=row["identifiant"],
+            identifiant=identifiant,
             titre=row["titre"],
             genre=row["genre"],
             origine=row["origine"],
@@ -115,6 +130,7 @@ class SerieRepository(BaseRepository[Serie]):
             statut=row["statut"],
             tags=json.loads(row["tags"]) if row["tags"] else [],
             resume=row["resume"],
+            albums=albums,
             couverture=row["couverture"],
             url=row["url"],
         )

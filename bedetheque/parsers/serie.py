@@ -41,6 +41,21 @@ class SerieParser(BaseParser[Serie]):
         couverture = self._extract_couverture(soup)
         url = self._extract_url(soup)
 
+        # Extract albums
+        from .album import AlbumParser
+        album_parser = AlbumParser()
+        albums = []
+        album_list_ul = soup.select_one("ul.liste-albums")
+        
+        if album_list_ul:
+            album_elements = album_list_ul.find_all("li", recursive=False)
+            for el in album_elements:
+                try:
+                    albums.append(album_parser.parse_element(el, identifiant))
+                except Exception:
+                    # Skip albums that fail to parse
+                    continue
+
         return Serie(
             identifiant=identifiant,
             titre=titre,
@@ -50,6 +65,7 @@ class SerieParser(BaseParser[Serie]):
             statut=statut or "Inconnu",
             tags=tags,
             resume=resume or "",
+            albums=albums,
             couverture=couverture,
             url=url,
         )
