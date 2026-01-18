@@ -27,7 +27,7 @@ async def main():
     -------
     None
     """
-    url = "https://www.bedetheque.com/serie-17-BD-Tintin.html"
+    url = "https://www.bedetheque.com/serie-17-BD-Xoco.html"
 
     print(f"--- Scraping Series with Albums: {url} ---")
 

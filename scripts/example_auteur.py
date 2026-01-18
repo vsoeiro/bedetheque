@@ -27,7 +27,7 @@ async def main():
     -------
     None
     """
-    url = "https://www.bedetheque.com/auteur-123-BD-Arleston-Christophe.html"
+    url = "https://www.bedetheque.com/auteur-123-BD-Pratt-Hugo.html"
 
     print(f"--- Scraping Author: {url} ---")
     

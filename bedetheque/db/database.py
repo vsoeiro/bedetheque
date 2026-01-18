@@ -134,6 +134,41 @@ class Database:
             )
         """)
 
+        # Revues table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS revues (
+                url TEXT PRIMARY KEY,
+                titre TEXT NOT NULL,
+                editeur TEXT,
+                periodicite TEXT,
+                date_debut TEXT,
+                date_fin TEXT,
+                nb_numeros INTEGER
+            )
+        """)
+
+        # Revue Numeros table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS revue_numeros (
+                identifiant INTEGER PRIMARY KEY,
+                identifiant_revue TEXT,
+                titre TEXT NOT NULL,
+                numero TEXT,
+                parution TEXT,
+                editeur TEXT,
+                periodicite TEXT,
+                nb_pages INTEGER,
+                reliure TEXT,
+                prix TEXT,
+                estimation TEXT,
+                cree_le TEXT,
+                modifie_le TEXT,
+                sommaire TEXT,
+                couverture TEXT,
+                FOREIGN KEY (identifiant_revue) REFERENCES revues(url)
+            )
+        """)
+
         self.connection.commit()
 
     def __enter__(self) -> "Database":
