@@ -1,6 +1,7 @@
 import re
+from typing import List
 from bs4 import BeautifulSoup, Tag
-from bedetheque.models.revue import Revue, RevueNumero
+from bedetheque.models.revue import Revue, RevueNumero, RevueListItem
 from .base import BaseParser
 
 
@@ -46,6 +47,37 @@ class RevueParser(BaseParser[Revue]):
                     value = li.get_text(strip=True).replace(label.get_text(strip=True), "").strip()
                     infos[key] = value
         return infos
+
+
+class RevueListParser(BaseParser[List[RevueListItem]]):
+    """
+    Parser for revue listing pages (e.g., liste_revues_A.html).
+    """
+
+    def parse(self, html: str) -> List[RevueListItem]:
+        """
+        Parse revue listing HTML.
+        """
+        soup = BeautifulSoup(html, "lxml")
+        revues = []
+
+        # Find all revue links in the list
+        for link in soup.find_all("a"):
+            href = link.get("href", "")
+            if "/revue-" in href:
+                parent = link.parent
+                text = parent.get_text() if parent else link.get_text()
+                
+                match = re.search(r"(\d+) num.ros?", text, re.I)
+                nb_numeros = int(match.group(1)) if match else 0
+                
+                revues.append(RevueListItem(
+                    titre=link.get_text(strip=True),
+                    url=href if href.startswith("http") else f"https://www.bedetheque.com{href}",
+                    nb_numeros=nb_numeros
+                ))
+        
+        return revues
 
 
 class RevueNumeroParser(BaseParser[RevueNumero]):

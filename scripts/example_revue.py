@@ -30,6 +30,15 @@ async def main() -> None:
             db.init_schema()
             scraper = RevueScraper(session, db)
             
+            # Test listing
+            print("\n--- Testing listing revues by letter 'A' ---")
+            revues_a = await scraper.list_by_letter("A")
+            print(f"Found {len(revues_a)} revues starting with 'A'.")
+            if revues_a:
+                print(f"First item: {revues_a[0].titre} ({revues_a[0].nb_numeros} numéros) -> {revues_a[0].url}")
+
+            # Test scraping specific revue
+            print(f"\n--- Scraping Revue Details: {url} ---")
             revue = await scraper.scrape(url)
             
             print(f"Parsed revue: {revue.titre}")

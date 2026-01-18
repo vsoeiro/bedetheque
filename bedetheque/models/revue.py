@@ -14,6 +14,15 @@ class Revue(BaseModel):
     nb_numeros: int = 0
 
 
+class RevueListItem(BaseModel):
+    """
+    Model representing a revue item in a listing.
+    """
+    titre: str
+    url: str
+    nb_numeros: int
+
+
 class RevueNumero(BaseModel):
     """
     Model representing a single issue of a revue.

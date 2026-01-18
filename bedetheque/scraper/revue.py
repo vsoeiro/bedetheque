@@ -2,16 +2,18 @@ import asyncio
 import logging
 from bs4 import BeautifulSoup
 
+from typing import List
 from bedetheque.http import BedethequeSession
-from bedetheque.models.revue import Revue, RevueNumero
-from bedetheque.parsers.revue import RevueParser, RevueNumeroParser
+from bedetheque.models.revue import Revue, RevueNumero, RevueListItem
+from bedetheque.parsers.revue import RevueParser, RevueNumeroParser, RevueListParser
 from bedetheque.db.database import Database
 from bedetheque.db.repositories.revue import RevueRepository, RevueNumeroRepository
+from .base import BaseScraper
 
 logger = logging.getLogger(__name__)
 
 
-class RevueScraper:
+class RevueScraper(BaseScraper[Revue]):
     """
     Scraper for Bedetheque revues.
     
@@ -20,12 +22,35 @@ class RevueScraper:
     """
 
     def __init__(self, session: BedethequeSession, db: Database):
-        self.session = session
+        super().__init__(session, RevueParser())
         self.db = db
-        self.revue_parser = RevueParser()
         self.numero_parser = RevueNumeroParser()
         self.revue_repo = RevueRepository(db)
         self.numero_repo = RevueNumeroRepository(db)
+        self.list_parser = RevueListParser()
+
+    async def get_by_id(self, id: int) -> Revue:
+        """Fetch revue by its ID (not supported for revues)."""
+        raise NotImplementedError("Revue scraper does not support get_by_id, use scrape(url) or get_by_url(url)")
+
+    async def list_by_letter(self, letter: str) -> List[RevueListItem]:
+        """
+        Fetch all revues starting with a specific letter.
+
+        Parameters
+        ----------
+        letter : str
+            The letter to filter revues by (A-Z, 0-9).
+
+        Returns
+        -------
+        List[RevueListItem]
+            List of revues matching the letter.
+        """
+        letter = letter.upper()
+        url = f"https://www.bedetheque.com/liste_revues_{letter}.html"
+        html = await self._session.fetch_page(url)
+        return self.list_parser.parse(html)
 
     async def scrape(self, url: str) -> Revue:
         """
@@ -44,8 +69,8 @@ class RevueScraper:
         logger.info(f"Scraping revue: {url}")
         
         # 1. Scrape first page
-        html = await self.session.fetch_page(url)
-        revue = self.revue_parser.parse(html)
+        html = await self._session.fetch_page(url)
+        revue = self._parser.parse(html)
         revue.url = url
         
         # 2. Extract issues from first page
@@ -74,7 +99,7 @@ class RevueScraper:
             
             logger.info(f"Scraping revue page {page}: {next_url}")
             try:
-                next_html = await self.session.fetch_page(next_url)
+                next_html = await self._session.fetch_page(next_url)
                 soup = BeautifulSoup(next_html, "lxml")
                 next_numeros = self._extract_numeros_from_soup(soup, url)
                 if not next_numeros:
