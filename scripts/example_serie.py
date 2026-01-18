@@ -38,8 +38,6 @@ async def main():
         print(f"Parsed series: {serie.titre} (ID: {serie.identifiant})")
         print(f"Found {len(serie.albums)} albums.")
 
-        print(serie)
-
         if len(serie.albums) > 0:
             first = serie.albums[0]
             print(f"First album: {first.numero}. {first.titre} (ID: {first.identifiant})")
