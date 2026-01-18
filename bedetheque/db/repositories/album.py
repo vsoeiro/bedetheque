@@ -33,8 +33,8 @@ class AlbumRepository(BaseRepository[Album]):
             INSERT OR REPLACE INTO albums 
             (identifiant, identifiant_serie, titre, numero, depot_legal, achev_impr, 
              estimation, editeur, format, isbn, planches, poids, autres_infos, 
-             info_edition, cree_le, modifie_le, collection, couverture)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             info_edition, cree_le, modifie_le, collection, couverture, albums_composants)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 entity.identifiant,
@@ -55,6 +55,7 @@ class AlbumRepository(BaseRepository[Album]):
                 entity.modifie_le,
                 entity.collection,
                 entity.couverture,
+                json.dumps(entity.albums_composants) if entity.albums_composants else None,
             ),
         )
 
@@ -189,5 +190,6 @@ class AlbumRepository(BaseRepository[Album]):
             cree_le=row["cree_le"],
             modifie_le=row["modifie_le"],
             collection=row["collection"],
-            couverture=row["couverture"]
+            couverture=row["couverture"],
+            albums_composants=json.loads(row["albums_composants"]) if row["albums_composants"] else None
         )

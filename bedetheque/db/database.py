@@ -117,6 +117,7 @@ class Database:
                 modifie_le TEXT,
                 collection TEXT,
                 couverture TEXT,
+                albums_composants TEXT,
                 FOREIGN KEY (identifiant_serie) REFERENCES series(identifiant)
             )
         """)

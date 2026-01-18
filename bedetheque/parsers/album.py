@@ -44,6 +44,21 @@ class AlbumParser(BaseParser[Album]):
         couleurs = self._extract_authors(element, "Couleurs")
         lettrage = self._extract_authors(element, "Lettrage")
 
+        # Extract dates
+        cree_le_raw = infos.get("Créé le")
+        cree_le, modifie_le = self._extract_dates(cree_le_raw)
+
+        # Extraction of albums composing an integral
+        albums_composants = self._extract_albums_composants(element)
+
+        # EO Status
+        eo = self._extract_eo(element)
+        
+        # Clean and filter autres_infos
+        autres_infos = [v for k, v in infos.items() if k not in ["Identifiant", "Scénario", "Dessin", "Couleurs", "Lettrage", "Dépot légal", "Achev. impr.", "Estimation", "Editeur", "Format", "ISBN", "Planches", "Poids", "Créé le", "Modifié le"] and v and v.strip()]
+        if eo:
+            autres_infos.insert(0, "Edition originale")
+
         # Create Album object
         return Album(
             identifiant=identifiant,
@@ -62,12 +77,13 @@ class AlbumParser(BaseParser[Album]):
             isbn=infos.get("ISBN"),
             planches=int(infos.get("Planches")) if infos.get("Planches") and infos.get("Planches").isdigit() else None,
             poids=infos.get("Poids"),
-            autres_infos=[v for k, v in infos.items() if k not in ["Identifiant", "Scénario", "Dessin", "Couleurs", "Lettrage", "Dépot légal", "Achev. impr.", "Estimation", "Editeur", "Format", "ISBN", "Planches", "Poids", "Créé le", "Modifié le"]],
+            autres_infos=autres_infos,
             info_edition=infos.get("Info édition"),
-            cree_le=infos.get("Créé le"),
-            modifie_le=infos.get("Modifié le"),
+            cree_le=cree_le,
+            modifie_le=modifie_le,
             collection=infos.get("Collection"),
             couverture=self._extract_couverture(element),
+            albums_composants=albums_composants,
         )
 
     def _extract_id(self, element: Tag) -> int:
@@ -92,12 +108,70 @@ class AlbumParser(BaseParser[Album]):
             titre_link = element.select_one("h3")
             
         full_text = titre_link.get_text(strip=True)
-        # Format usually "1. Title" or "1 . Title"
-        match = re.match(r"(\d+)\s*\.\s*(.*)", full_text)
+        # Handle cases like "1. Title" or "INT01 . Cycle 1" or "INT . Title"
+        # Regex to capture potential INT prefix
+        match = re.match(r"(INT\d*|\d+)\s*\.\s*(.*)", full_text, re.S)
         if match:
-            return match.group(2).strip(), match.group(1).strip()
+            numero = match.group(1).strip()
+            titre = re.sub(r"\s+", " ", match.group(2)).strip()
+            return titre, numero
         
-        return full_text, None
+        # Fallback cleaning
+        cleaned_text = re.sub(r"\s+", " ", full_text).strip()
+        return cleaned_text, None
+
+    def _extract_dates(self, raw_date: str | None) -> tuple[str | None, str | None]:
+        if not raw_date:
+            return None, None
+        
+        # Example: "31/05/2001(modifié le 20/04/2020 14:21)"
+        cree_le, modifie_le = raw_date, None
+        if "(modifié le " in raw_date:
+            parts = raw_date.split("(modifié le ")
+            cree_le = parts[0].strip()
+            modifie_le = parts[1].replace(")", "").strip()
+        
+        return cree_le, modifie_le
+
+    def _extract_eo(self, element: Tag) -> bool:
+        # Check for icon-eo
+        if element.select_one(".icon-eo"):
+            return True
+        # Check for RechEO=1 in links (common in collection links for EO)
+        for a in element.find_all("a", href=re.compile("RechEO=1")):
+            return True
+        return False
+
+    def _extract_albums_composants(self, element: Tag) -> list[int] | None:
+        # Preferred method: look for links with images of class 'integrale'
+        ids = []
+        for img in element.select("img.integrale"):
+            a = img.find_parent("a")
+            if a:
+                href = a.get("href", "")
+                match = re.search(r"-(\d+)\.html$", href)
+                if match:
+                    ids.append(int(match.group(1)))
+        
+        if ids:
+            return list(dict.fromkeys(ids)) # Remove duplicates while preserving order
+            
+        # Fallback: search for text "Albums composant l'intégrale"
+        # Using a more flexible regex for potential encoding/whitespace issues
+        target_li = None
+        for li in element.find_all(["li", "div"]):
+            if re.search(r"Albums composant l'.*nt.grale", li.get_text(), re.I):
+                target_li = li
+                break
+
+        if target_li:
+            for a in target_li.find_all("a"):
+                href = a.get("href", "")
+                match = re.search(r"-(\d+)\.html$", href)
+                if match and int(match.group(1)) not in ids:
+                    ids.append(int(match.group(1)))
+        
+        return ids if ids else None
 
     def _extract_infos_dict(self, element: Tag) -> dict[str, str]:
         infos = {}

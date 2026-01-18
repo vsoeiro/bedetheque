@@ -33,3 +33,5 @@ class Album(BaseModel):
 
     collection: str | None = None
     couverture: str | None = None
+
+    albums_composants: list[int] | None = None
