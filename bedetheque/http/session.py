@@ -1,21 +1,23 @@
 """Async HTTP session module for the Bedetheque website."""
 
+import asyncio
+import os
+import logging
 from types import TracebackType
 from typing import Self
 
 import httpx
+from dotenv import load_dotenv
 
+load_dotenv()
+
+logger = logging.getLogger(__name__)
 
 class BedethequeSession:
     """Async HTTP client configured for the Bedetheque website.
 
     This class wraps an httpx.AsyncClient with appropriate headers
-    to simulate a real browser and avoid blocking from the site.
-
-    Example usage:
-        async with BedethequeSession() as session:
-            response = await session.get("/serie-12345.html")
-            print(response.text)
+    and rate limiting to avoid blocking.
     """
 
     BASE_URL = "https://www.bedetheque.com"
@@ -50,15 +52,6 @@ class BedethequeSession:
     ) -> None:
         """
         Initialize the HTTP session.
-
-        Parameters
-        ----------
-        timeout : float, optional
-            Request timeout in seconds. Default is 30.0.
-        follow_redirects : bool, optional
-            Whether to follow redirects automatically. Default is True.
-        extra_headers : dict[str, str] or None, optional
-            Additional headers to merge with defaults.
         """
         headers = self.DEFAULT_HEADERS.copy()
         if extra_headers:
@@ -70,9 +63,14 @@ class BedethequeSession:
             timeout=httpx.Timeout(timeout),
             follow_redirects=follow_redirects,
         )
+        
+        # Rate limiting configuration
+        rps = int(os.getenv("REQUESTS_PER_SECOND", "2"))
+        self._delay = 1.0 / rps if rps > 0 else 0
+        self._semaphore = asyncio.Semaphore(rps if rps > 0 else 1)
+        self._last_request_time = 0
 
     async def __aenter__(self) -> Self:
-        """Enter the async context."""
         return self
 
     async def __aexit__(
@@ -81,11 +79,9 @@ class BedethequeSession:
         exc_val: BaseException | None,
         exc_tb: TracebackType | None,
     ) -> None:
-        """Exit the context and close the client."""
         await self.close()
 
     async def close(self) -> None:
-        """Close the HTTP client."""
         await self._client.aclose()
 
     async def get(
@@ -96,23 +92,14 @@ class BedethequeSession:
         headers: dict[str, str] | None = None,
     ) -> httpx.Response:
         """
-        Perform a GET request.
-
-        Parameters
-        ----------
-        path : str
-            Path relative to the base URL.
-        params : dict[str, str] or None, optional
-            Query string parameters.
-        headers : dict[str, str] or None, optional
-            Additional headers for this request.
-
-        Returns
-        -------
-        httpx.Response
-            The HTTP response object.
+        Perform a GET request with rate limiting.
         """
-        return await self._client.get(path, params=params, headers=headers)
+        async with self._semaphore:
+            # Simple rhythmic delay to spacing out requests
+            await asyncio.sleep(self._delay)
+            
+            logger.debug(f"GET {path}")
+            return await self._client.get(path, params=params, headers=headers)
 
     async def post(
         self,
@@ -124,54 +111,28 @@ class BedethequeSession:
         headers: dict[str, str] | None = None,
     ) -> httpx.Response:
         """
-        Perform a POST request.
-
-        Parameters
-        ----------
-        path : str
-            Path relative to the base URL.
-        data : dict or None, optional
-            Data to send as form-urlencoded.
-        json : dict or None, optional
-            Data to send as JSON.
-        params : dict[str, str] or None, optional
-            Query string parameters.
-        headers : dict[str, str] or None, optional
-            Additional headers for this request.
-
-        Returns
-        -------
-        httpx.Response
-            The HTTP response object.
+        Perform a POST request with rate limiting.
         """
-        return await self._client.post(
-            path, data=data, json=json, params=params, headers=headers
-        )
+        async with self._semaphore:
+            await asyncio.sleep(self._delay)
+            
+            logger.debug(f"POST {path}")
+            return await self._client.post(
+                path, data=data, json=json, params=params, headers=headers
+            )
 
     async def fetch_page(self, path: str) -> str:
         """
         Fetch a page and return its HTML content.
-
-        Parameters
-        ----------
-        path : str
-            Path relative to the base URL.
-
-        Returns
-        -------
-        str
-            HTML content of the page.
-
-        Raises
-        ------
-        httpx.HTTPStatusError
-            If the response indicates an HTTP error.
         """
         response = await self.get(path)
+        if response.status_code == 404:
+            logger.warning(f"Page not found (404): {path}")
+            raise httpx.HTTPStatusError("Not Found", request=response.request, response=response)
+        
         response.raise_for_status()
         return response.text
 
     @property
     def client(self) -> httpx.AsyncClient:
-        """Direct access to the httpx client for advanced operations."""
         return self._client

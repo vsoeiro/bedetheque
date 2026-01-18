@@ -1,157 +1,74 @@
-import json
 from typing import List, Optional
+from sqlalchemy import select, delete
+from sqlalchemy.orm import selectinload
 from bedetheque.models.revue import Revue, RevueNumero
-from bedetheque.db.database import Database
 from .base import BaseRepository
-
 
 class RevueRepository(BaseRepository[Revue]):
     """
-    Repository for Revue data.
+    SQLAlchemy repository for Revue entities.
     """
 
-    def __init__(self, db: Database):
-        self._db = db
-
-    def save(self, revue: Revue) -> None:
+    async def save(self, entity: Revue) -> None:
         """
-        Save a revue to the database.
+        Save or update a revue.
         """
-        cursor = self._db.connection.cursor()
-        cursor.execute(
-            """
-            INSERT OR REPLACE INTO revues (titre, editeur, periodicite, url)
-            VALUES (?, ?, ?, ?)
-            """,
-            (revue.titre, revue.editeur, revue.periodicite, revue.url),
-        )
-        self._db.connection.commit()
+        await self._session.merge(entity)
+        await self._session.commit()
 
-    def get_by_id(self, id: int) -> Optional[Revue]:
-        # Revues use URL as ID in DB, so this might need adaptation or use a different method
-        return self.get_by_url(str(id))
+    async def get_by_id(self, id: str) -> Optional[Revue]:
+        """
+        Fetch revue by its URL (acting as ID).
+        """
+        stmt = select(Revue).where(Revue.url == id).options(selectinload(Revue.numeros_list))
+        result = await self._session.execute(stmt)
+        return result.scalar_one_or_none()
 
-    def get_by_url(self, url: str) -> Optional[Revue]:
+    async def get_by_url(self, url: str) -> Optional[Revue]:
         """Fetch revue by its URL."""
-        cursor = self._db.connection.cursor()
-        cursor.execute("SELECT * FROM revues WHERE url = ?", (url,))
-        row = cursor.fetchone()
-        if row:
-            return self._row_to_revue(row)
-        return None
+        return await self.get_by_id(url)
 
-    def get_all(self) -> List[Revue]:
+    async def get_all(self) -> List[Revue]:
         """Fetch all revues."""
-        cursor = self._db.connection.cursor()
-        cursor.execute("SELECT * FROM revues")
-        return [self._row_to_revue(row) for row in cursor.fetchall()]
+        result = await self._session.execute(select(Revue).order_by(Revue.titre))
+        return list(result.scalars().all())
 
-    def delete(self, id: int) -> None:
-        """Delete revue by its URL (passed as id)."""
-        cursor = self._db.connection.cursor()
-        cursor.execute("DELETE FROM revues WHERE url = ?", (str(id),))
-        self._db.connection.commit()
-
-    def _row_to_revue(self, row: dict) -> Revue:
-        return Revue(
-            titre=row["titre"],
-            editeur=row["editeur"],
-            periodicite=row["periodicite"],
-            url=row["url"],
-        )
+    async def delete(self, id: str) -> bool:
+        """Delete revue by its URL."""
+        result = await self._session.execute(delete(Revue).where(Revue.url == id))
+        await self._session.commit()
+        return result.rowcount > 0
 
 
 class RevueNumeroRepository(BaseRepository[RevueNumero]):
     """
-    Repository for RevueNumero data.
+    SQLAlchemy repository for RevueNumero data.
     """
 
-    def __init__(self, db: Database):
-        self._db = db
-
-    def save(self, numero: RevueNumero) -> None:
+    async def save(self, entity: RevueNumero) -> None:
         """
-        Save a revue issue to the database.
+        Save a revue issue.
         """
-        cursor = self._db.connection.cursor()
-        images_json = json.dumps(numero.images_supplementaires)
-        cursor.execute(
-            """
-            INSERT OR REPLACE INTO revue_numeros (
-                identifiant, identifiant_revue, titre, numero, parution, 
-                editeur, periodicite, nb_pages, reliure, prix, 
-                estimation, cree_le, modifie_le, sommaire, couverture,
-                images_supplementaires
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                numero.identifiant,
-                numero.identifiant_revue,
-                numero.titre,
-                numero.numero,
-                numero.parution,
-                numero.editeur,
-                numero.periodicite,
-                numero.nb_pages,
-                numero.reliure,
-                numero.prix,
-                numero.estimation,
-                numero.cree_le,
-                numero.modifie_le,
-                numero.sommaire,
-                numero.couverture,
-                images_json,
-            ),
-        )
-        self._db.connection.commit()
+        await self._session.merge(entity)
+        await self._session.commit()
 
-    def get_by_id(self, id: int) -> Optional[RevueNumero]:
+    async def get_by_id(self, id: int) -> Optional[RevueNumero]:
         """Fetch issue by its ID."""
-        cursor = self._db.connection.cursor()
-        cursor.execute("SELECT * FROM revue_numeros WHERE identifiant = ?", (id,))
-        row = cursor.fetchone()
-        if row:
-            return self._row_to_numero(row)
-        return None
+        return await self._session.get(RevueNumero, id)
 
-    def get_by_revue(self, identifiant_revue: str) -> List[RevueNumero]:
+    async def get_by_revue(self, revue_url: str) -> List[RevueNumero]:
         """Fetch all issues for a given revue."""
-        cursor = self._db.connection.cursor()
-        cursor.execute("SELECT * FROM revue_numeros WHERE identifiant_revue = ?", (identifiant_revue,))
-        return [self._row_to_numero(row) for row in cursor.fetchall()]
+        stmt = select(RevueNumero).where(RevueNumero.identifiant_revue == revue_url).order_by(RevueNumero.identifiant)
+        result = await self._session.execute(stmt)
+        return list(result.scalars().all())
 
-    def get_all(self) -> List[RevueNumero]:
+    async def get_all(self) -> List[RevueNumero]:
         """Fetch all revue issues."""
-        cursor = self._db.connection.cursor()
-        cursor.execute("SELECT * FROM revue_numeros")
-        return [self._row_to_numero(row) for row in cursor.fetchall()]
+        result = await self._session.execute(select(RevueNumero).order_by(RevueNumero.identifiant))
+        return list(result.scalars().all())
 
-    def delete(self, id: int) -> None:
+    async def delete(self, id: int) -> bool:
         """Delete issue by its ID."""
-        cursor = self._db.connection.cursor()
-        cursor.execute("DELETE FROM revue_numeros WHERE identifiant = ?", (id,))
-        self._db.connection.commit()
-
-    def _row_to_numero(self, row: dict) -> RevueNumero:
-        images_json = row.get("images_supplementaires")
-        images = json.loads(images_json) if images_json else []
-        
-        return RevueNumero(
-            identifiant=row["identifiant"],
-            identifiant_revue=row["identifiant_revue"],
-            titre=row["titre"],
-            numero=row["numero"],
-            parution=row["parution"],
-            editeur=row["editeur"],
-            periodicite=row["periodicite"],
-            nb_pages=row["nb_pages"],
-            reliure=row["reliure"],
-            prix=row["prix"],
-            estimation=row["estimation"],
-            cree_le=row["cree_le"],
-            modifie_le=row["modifie_le"],
-            sommaire=row["sommaire"],
-            couverture=row["couverture"],
-            images_supplementaires=images,
-        )
+        result = await self._session.execute(delete(RevueNumero).where(RevueNumero.identifiant == id))
+        await self._session.commit()
+        return result.rowcount > 0

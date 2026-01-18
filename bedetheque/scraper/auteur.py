@@ -1,56 +1,36 @@
 from bedetheque.http import BedethequeSession
 from bedetheque.models import Auteur
 from bedetheque.parsers import AuteurParser
+from bedetheque.db.repositories.auteur import AuteurRepository
 
 from .base import BaseScraper
-
 
 class AuteurScraper(BaseScraper[Auteur]):
     """
     Scraper for author pages on bedetheque.com.
-
-    Fetches and parses author information from the website.
     """
 
     BASE_URL = "https://www.bedetheque.com"
 
-    def __init__(self, session: BedethequeSession):
+    def __init__(self, session: BedethequeSession, repo: AuteurRepository | None = None):
         super().__init__(session, AuteurParser())
+        self._repo = repo
 
     async def get_by_id(self, id: int) -> Auteur:
         """
-        Fetch author by ID.
-
-        Parameters
-        ----------
-        id : int
-            The unique identifier of the author.
-
-        Returns
-        -------
-        Auteur
-            The parsed author data.
-
-        Notes
-        -----
-        The URL requires a slug which we don't know.
-        We use a minimal URL pattern that should redirect.
+        Fetch author by ID and save if repository is provided.
         """
         url = f"{self.BASE_URL}/auteur-{id}-BD-.html"
-        return await self.scrape(url)
+        auteur = await self.scrape(url)
+        if self._repo:
+            await self._repo.save(auteur)
+        return auteur
 
     async def get_by_url(self, url: str) -> Auteur:
         """
-        Fetch author by full URL.
-
-        Parameters
-        ----------
-        url : str
-            The full URL of the author page.
-
-        Returns
-        -------
-        Auteur
-            The parsed author data.
+        Fetch author by full URL and save if repository is provided.
         """
-        return await self.scrape(url)
+        auteur = await self.scrape(url)
+        if self._repo:
+            await self._repo.save(auteur)
+        return auteur

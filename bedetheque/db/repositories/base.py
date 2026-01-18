@@ -1,19 +1,24 @@
 from abc import ABC, abstractmethod
-from typing import Generic, TypeVar
+from typing import Generic, TypeVar, List, Optional
+from sqlalchemy.ext.asyncio import AsyncSession
 
 T = TypeVar("T")
 
-
 class BaseRepository(ABC, Generic[T]):
     """
-    Base repository interface for CRUD operations.
+    Base repository interface for asynchronous CRUD operations using SQLAlchemy.
 
-    Generic abstract class defining the standard interface for
-    data persistence operations.
+    Parameters
+    ----------
+    session : AsyncSession
+        The SQLAlchemy asynchronous session.
     """
 
+    def __init__(self, session: AsyncSession):
+        self._session = session
+
     @abstractmethod
-    def save(self, entity: T) -> None:
+    async def save(self, entity: T) -> None:
         """
         Save or update an entity.
 
@@ -25,42 +30,42 @@ class BaseRepository(ABC, Generic[T]):
         ...
 
     @abstractmethod
-    def get_by_id(self, id: int) -> T | None:
+    async def get_by_id(self, id: int | str) -> Optional[T]:
         """
         Get entity by ID.
 
         Parameters
         ----------
-        id : int
+        id : int or str
             The unique identifier of the entity.
 
         Returns
         -------
-        T or None
+        Optional[T]
             The entity if found, None otherwise.
         """
         ...
 
     @abstractmethod
-    def get_all(self) -> list[T]:
+    async def get_all(self) -> List[T]:
         """
         Get all entities.
 
         Returns
         -------
-        list[T]
+        List[T]
             List of all entities.
         """
         ...
 
     @abstractmethod
-    def delete(self, id: int) -> bool:
+    async def delete(self, id: int | str) -> bool:
         """
         Delete entity by ID.
 
         Parameters
         ----------
-        id : int
+        id : int or str
             The unique identifier of the entity to delete.
 
         Returns

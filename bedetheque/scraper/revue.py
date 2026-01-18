@@ -1,4 +1,3 @@
-import asyncio
 import logging
 from bs4 import BeautifulSoup
 
@@ -6,27 +5,21 @@ from typing import List
 from bedetheque.http import BedethequeSession
 from bedetheque.models.revue import Revue, RevueNumero, RevueListItem
 from bedetheque.parsers.revue import RevueParser, RevueNumeroParser, RevueListParser
-from bedetheque.db.database import Database
 from bedetheque.db.repositories.revue import RevueRepository, RevueNumeroRepository
 from .base import BaseScraper
 
 logger = logging.getLogger(__name__)
 
-
 class RevueScraper(BaseScraper[Revue]):
     """
     Scraper for Bedetheque revues.
-    
-    Coordinates parsing and scraping of revues and their individual issues,
-    handling pagination.
     """
 
-    def __init__(self, session: BedethequeSession, db: Database):
+    def __init__(self, session: BedethequeSession, repo: RevueRepository | None = None, numero_repo: RevueNumeroRepository | None = None):
         super().__init__(session, RevueParser())
-        self.db = db
+        self._repo = repo
+        self._numero_repo = numero_repo
         self.numero_parser = RevueNumeroParser()
-        self.revue_repo = RevueRepository(db)
-        self.numero_repo = RevueNumeroRepository(db)
         self.list_parser = RevueListParser()
 
     async def get_by_id(self, id: int) -> Revue:
@@ -36,16 +29,6 @@ class RevueScraper(BaseScraper[Revue]):
     async def list_by_letter(self, letter: str) -> List[RevueListItem]:
         """
         Fetch all revues starting with a specific letter.
-
-        Parameters
-        ----------
-        letter : str
-            The letter to filter revues by (A-Z, 0-9).
-
-        Returns
-        -------
-        List[RevueListItem]
-            List of revues matching the letter.
         """
         letter = letter.upper()
         url = f"https://www.bedetheque.com/liste_revues_{letter}.html"
@@ -55,16 +38,6 @@ class RevueScraper(BaseScraper[Revue]):
     async def scrape(self, url: str) -> Revue:
         """
         Scrape a revue and all its issues.
-
-        Parameters
-        ----------
-        url : str
-            The URL of the revue page.
-
-        Returns
-        -------
-        Revue
-            The scraped revue data.
         """
         logger.info(f"Scraping revue: {url}")
         
@@ -81,12 +54,8 @@ class RevueScraper(BaseScraper[Revue]):
         numeros = self._extract_numeros_from_soup(soup, slug)
         
         # 3. Handle pagination
-        # Pattern: __1.html, __2.html, etc.
-        # We can find the pagination links or just check if they exist until we hit a 404 or empty page
         page = 1
         while True:
-            # Check if there's a next page link in the DOM
-            # (Based on research: div.pagination a)
             pagination = soup.select_one("div.pagination")
             if not pagination:
                 break
@@ -96,8 +65,6 @@ class RevueScraper(BaseScraper[Revue]):
                 break
             
             page += 1
-            # Build URL: base_name__index.html
-            # Example: revue-Ames-Vaillantes.html -> revue-Ames-Vaillantes__1.html
             next_url = url.replace(".html", f"__{page-1}.html")
             
             logger.info(f"Scraping revue page {page}: {next_url}")
@@ -112,10 +79,14 @@ class RevueScraper(BaseScraper[Revue]):
                 logger.error(f"Error scraping page {page}: {e}")
                 break
 
-        # 4. Save to database
-        self.revue_repo.save(revue)
-        for numero in numeros:
-            self.numero_repo.save(numero)
+        # 4. Save to repository if provided
+        if self._repo:
+            revue.numeros_list = numeros
+            await self._repo.save(revue)
+        elif self._numero_repo:
+            # Fallback if only numero_repo is provided
+            for numero in numeros:
+                await self._numero_repo.save(numero)
             
         return revue
 
@@ -124,12 +95,9 @@ class RevueScraper(BaseScraper[Revue]):
         Extract all issue blocks from a parsed HTML page.
         """
         numeros = []
-        # Issues have a div.revue-main
         elements = soup.select("div.revue-main")
         for element in elements:
             try:
-                # The ID is usually in an anchor inside the parent LI or before the div
-                # but parse_element's _extract_id handles finding it in the element or nearby
                 numero = self.numero_parser.parse_element(element, revue_slug)
                 numeros.append(numero)
             except Exception as e:

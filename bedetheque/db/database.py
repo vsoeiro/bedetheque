@@ -1,177 +1,79 @@
-import sqlite3
-from pathlib import Path
+import os
+import logging
+from dotenv import load_dotenv
+from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
+from sqlalchemy.orm import DeclarativeBase
 
+load_dotenv()
+
+logger = logging.getLogger(__name__)
+
+class Base(DeclarativeBase):
+    """
+    Base class for SQLAlchemy models.
+    """
+    pass
 
 class Database:
     """
-    SQLite database connection manager.
-
-    Manages connection lifecycle and schema initialization for the
-    bedetheque SQLite database.
-
-    Parameters
-    ----------
-    db_path : str or Path, optional
-        Path to the SQLite database file. Default is "bedetheque.db".
-
-    Examples
-    --------
-    >>> with Database() as db:
-    ...     db.init_schema()
+    SQLAlchemy database manager for PostgreSQL/Supabase.
+    
+    Handles the asynchronous connection engine and session factory.
     """
 
-    def __init__(self, db_path: str | Path = "bedetheque.db"):
-        self.db_path = Path(db_path)
-        self._connection: sqlite3.Connection | None = None
-
-    @property
-    def connection(self) -> sqlite3.Connection:
-        if self._connection is None:
-            raise RuntimeError("Database not connected. Call connect() first.")
-        return self._connection
-
-    def connect(self) -> sqlite3.Connection:
+    def __init__(self, database_url: str | None = None):
         """
-        Connect to the database.
+        Initialize the database engine.
+        
+        Parameters
+        ----------
+        database_url : str, optional
+            The database connection string. If None, it will look for 
+            DATABASE_URL in environment variables.
+        """
+        self.url = database_url or os.getenv("DATABASE_URL")
+        if not self.url:
+            raise ValueError("DATABASE_URL must be provided or set in environment variables.")
+        
+        # Ensure we are using asyncpg driver
+        if self.url.startswith("postgresql://"):
+            self.url = self.url.replace("postgresql://", "postgresql+asyncpg://", 1)
+            
+        self.engine = create_async_engine(
+            self.url,
+            echo=False,
+            future=True,
+            pool_pre_ping=True
+        )
+        
+        self.session_factory = async_sessionmaker(
+            self.engine, 
+            expire_on_commit=False, 
+            class_=AsyncSession
+        )
 
+    async def init_schema(self) -> None:
+        """
+        Initialize the database schema by creating all tables.
+        """
+        async with self.engine.begin() as conn:
+            # This will be populated as we import models
+            await conn.run_sync(Base.metadata.create_all)
+        logger.info("Database schema initialized.")
+
+    def get_session(self) -> AsyncSession:
+        """
+        Get a new asynchronous session.
+        
         Returns
         -------
-        sqlite3.Connection
-            The database connection object.
+        AsyncSession
+            A new SQLAlchemy async session.
         """
-        self._connection = sqlite3.connect(self.db_path)
-        self._connection.row_factory = sqlite3.Row
-        return self._connection
+        return self.session_factory()
 
-    def close(self) -> None:
+    async def close(self) -> None:
         """
-        Close the database connection.
-
-        Safely closes the connection if one exists.
+        Dispose the engine and close connections.
         """
-        if self._connection:
-            self._connection.close()
-            self._connection = None
-
-    def init_schema(self) -> None:
-        """
-        Create database tables if they don't exist.
-
-        Creates the following tables:
-        - auteurs: Author information
-        - series: Comic book series
-        - albums: Individual comic books
-        - album_auteurs: Author-album relationships
-        """
-        cursor = self.connection.cursor()
-
-        # Auteurs table
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS auteurs (
-                identifiant INTEGER PRIMARY KEY,
-                nom TEXT NOT NULL,
-                prenom TEXT,
-                naissance TEXT,
-                nationalite TEXT,
-                deces TEXT,
-                biographie TEXT,
-                photo TEXT,
-                url TEXT
-            )
-        """)
-
-        # Series table
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS series (
-                identifiant INTEGER PRIMARY KEY,
-                titre TEXT NOT NULL,
-                genre TEXT,
-                origine TEXT,
-                langue TEXT,
-                statut TEXT,
-                tags TEXT,
-                resume TEXT,
-                couverture TEXT,
-                url TEXT
-            )
-        """)
-
-        # Albums table
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS albums (
-                identifiant INTEGER PRIMARY KEY,
-                identifiant_serie INTEGER,
-                titre TEXT NOT NULL,
-                numero TEXT,
-                depot_legal TEXT,
-                achev_impr TEXT,
-                estimation TEXT,
-                editeur TEXT,
-                format TEXT,
-                isbn TEXT,
-                planches INTEGER,
-                poids TEXT,
-                autres_infos TEXT,
-                info_edition TEXT,
-                cree_le TEXT,
-                modifie_le TEXT,
-                collection TEXT,
-                couverture TEXT,
-                albums_composants TEXT,
-                FOREIGN KEY (identifiant_serie) REFERENCES series(identifiant)
-            )
-        """)
-
-        # Album-Auteur relationship table
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS album_auteurs (
-                album_id INTEGER,
-                auteur_id INTEGER,
-                role TEXT NOT NULL,
-                PRIMARY KEY (album_id, auteur_id, role),
-                FOREIGN KEY (album_id) REFERENCES albums(identifiant),
-                FOREIGN KEY (auteur_id) REFERENCES auteurs(identifiant)
-            )
-        """)
-
-        # Revues table
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS revues (
-                titre TEXT NOT NULL,
-                editeur TEXT,
-                periodicite TEXT,
-                url TEXT PRIMARY KEY
-            )
-        """)
-
-        # Revue Numeros table
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS revue_numeros (
-                identifiant INTEGER PRIMARY KEY,
-                identifiant_revue TEXT NOT NULL,
-                titre TEXT NOT NULL,
-                numero TEXT,
-                parution TEXT,
-                editeur TEXT,
-                periodicite TEXT,
-                nb_pages INTEGER,
-                reliure TEXT,
-                prix TEXT,
-                estimation TEXT,
-                cree_le TEXT,
-                modifie_le TEXT,
-                sommaire TEXT,
-                couverture TEXT,
-                images_supplementaires TEXT,
-                FOREIGN KEY (identifiant_revue) REFERENCES revues (url)
-            )
-        """)
-
-        self.connection.commit()
-
-    def __enter__(self) -> "Database":
-        self.connect()
-        return self
-
-    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
-        self.close()
+        await self.engine.dispose()

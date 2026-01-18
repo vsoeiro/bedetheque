@@ -1,0 +1,33 @@
+name: Scraping Worker
+
+on:
+  schedule:
+    # Rodar a cada 30 minutos
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+    # Permitir disparar manualmente pelo painel do GitHub
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install httpx beautifulsoup4 lxml sqlalchemy asyncpg python-dotenv
+
+    - name: Run worker
+      env:
+        DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        REQUESTS_PER_SECOND: 2
+        BATCH_SIZE: 15
+      run: python scripts/worker.py
