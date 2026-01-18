@@ -137,13 +137,10 @@ class Database:
         # Revues table
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS revues (
-                url TEXT PRIMARY KEY,
                 titre TEXT NOT NULL,
                 editeur TEXT,
                 periodicite TEXT,
-                date_debut TEXT,
-                date_fin TEXT,
-                nb_numeros INTEGER
+                url TEXT PRIMARY KEY
             )
         """)
 
@@ -151,7 +148,7 @@ class Database:
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS revue_numeros (
                 identifiant INTEGER PRIMARY KEY,
-                identifiant_revue TEXT,
+                identifiant_revue TEXT NOT NULL,
                 titre TEXT NOT NULL,
                 numero TEXT,
                 parution TEXT,
@@ -165,7 +162,8 @@ class Database:
                 modifie_le TEXT,
                 sommaire TEXT,
                 couverture TEXT,
-                FOREIGN KEY (identifiant_revue) REFERENCES revues(url)
+                images_supplementaires TEXT,
+                FOREIGN KEY (identifiant_revue) REFERENCES revues (url)
             )
         """)
 

@@ -3,15 +3,12 @@ from pydantic import BaseModel
 
 class Revue(BaseModel):
     """
-    Model representing a comic book magazine/revue.
+    Model representing a magazine (revue) from bedetheque.com.
     """
     titre: str
     editeur: str | None = None
     periodicite: str | None = None
-    date_debut: str | None = None
-    date_fin: str | None = None
-    url: str
-    nb_numeros: int = 0
+    url: str | None = None
 
 
 class RevueListItem(BaseModel):
@@ -28,7 +25,7 @@ class RevueNumero(BaseModel):
     Model representing a single issue of a revue.
     """
     identifiant: int
-    identifiant_revue: str  # We use the slug as ID for now since there's no numeric ID for the revue itself
+    identifiant_revue: str  # Slug
     
     titre: str
     numero: str | None = None
@@ -46,3 +43,4 @@ class RevueNumero(BaseModel):
     
     sommaire: str | None = None
     couverture: str | None = None
+    images_supplementaires: list[str] = []

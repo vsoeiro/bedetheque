@@ -1,27 +1,24 @@
 import asyncio
+import json
 import sys
 import os
 
 # Add project root to path
 sys.path.append(os.getcwd())
 
-from bedetheque.http import BedethequeSession
+from bedetheque.http.session import BedethequeSession
 from bedetheque.db.database import Database
 from bedetheque.scraper.revue import RevueScraper
 
 async def main() -> None:
     """
-    Scrape a revue and its issues from bedetheque.com.
-
-    This function initializes a session and database connection,
-    configures the schema, and uses the RevueScraper to fetch
-    and save data for a target revue URL.
-
+    Test scraping of Bedetheque revues and listing by letter.
+    
     Returns
     -------
     None
     """
-    url = "https://www.bedetheque.com/revue-Ames-Vaillantes.html"
+    url = "https://www.bedetheque.com/revue-Metal-Hurlant.html"
     
     print(f"--- Scraping Revue: {url} ---")
     
@@ -31,11 +28,9 @@ async def main() -> None:
             scraper = RevueScraper(session, db)
             
             # Test listing
-            print("\n--- Testing listing revues by letter 'A' ---")
-            revues_a = await scraper.list_by_letter("A")
-            print(f"Found {len(revues_a)} revues starting with 'A'.")
-            if revues_a:
-                print(f"First item: {revues_a[0].titre} ({revues_a[0].nb_numeros} numéros) -> {revues_a[0].url}")
+            print("\n--- Testing listing revues by letter 'M' ---")
+            revues_m = await scraper.list_by_letter("M")
+            print(f"Found {len(revues_m)} revues starting with 'M'.")
 
             # Test scraping specific revue
             print(f"\n--- Scraping Revue Details: {url} ---")
@@ -43,18 +38,37 @@ async def main() -> None:
             
             print(f"Parsed revue: {revue.titre}")
             print(f"Editor: {revue.editeur}")
-            print(f"Found {revue.nb_numeros} theoretical issues.")
             
             # Check numbers in DB
             cursor = db.connection.cursor()
-            cursor.execute("SELECT count(*) FROM revue_numeros WHERE identifiant_revue = ?", (url,))
+            cursor.execute("SELECT count(*) FROM revue_numeros WHERE identifiant_revue = ?", ("revue-Metal-Hurlant",))
             count = cursor.fetchone()[0]
             print(f"Saved issues count: {count}")
             
             if count > 0:
-                cursor.execute("SELECT * FROM revue_numeros WHERE identifiant_revue = ? LIMIT 1", (url,))
+                print("\n--- First Issue (424) ---")
+                cursor.execute("SELECT * FROM revue_numeros WHERE identifiant = 424")
                 first = cursor.fetchone()
-                print(f"First issue: {first['numero']}. {first['titre']} (ID: {first['identifiant']})")
+                if first:
+                    print(f"Issue: {first['numero']}. {first['titre']} (ID: {first['identifiant']})")
+                    print(f"Cover: {first['couverture']}")
+                    print(f"Created at: {first['cree_le']}")
+                    images = json.loads(first['images_supplementaires']) if first['images_supplementaires'] else []
+                    print(f"Supplementary images: {len(images)}")
+                    for img in images:
+                        print(f"  - {img}")
+                
+                print("\n--- Issue with Summary Images (573) ---")
+                cursor.execute("SELECT * FROM revue_numeros WHERE identifiant = 573")
+                target = cursor.fetchone()
+                if target:
+                    print(f"Issue: {target['numero']}. {target['titre']} (ID: {target['identifiant']})")
+                    images = json.loads(target['images_supplementaires']) if target['images_supplementaires'] else []
+                    print(f"Supplementary images: {len(images)}")
+                    for img in images:
+                        print(f"  - {img}")
+                else:
+                    print("Issue 573 not found in DB.")
 
 if __name__ == "__main__":
     if sys.platform == "win32":

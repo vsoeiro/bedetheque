@@ -33,7 +33,6 @@ class RevueParser(BaseParser[Revue]):
             editeur=infos.get("Editeur"),
             periodicite=infos.get("Périodicité"),
             url="",
-            nb_numeros=nb_numeros
         )
 
     def _extract_first_issue_infos(self, soup: BeautifulSoup) -> dict[str, str]:
@@ -95,9 +94,9 @@ class RevueNumeroParser(BaseParser[RevueNumero]):
         titre, numero = self._extract_titre_numero(element)
         infos = self._extract_infos_dict(element)
         
-        # Extract dates (using logic similar to AlbumParser)
-        cree_le_raw = infos.get("Créé le")
-        cree_le, modifie_le = self._extract_dates(cree_le_raw)
+        # Extract dates
+        cree_le = infos.get("Créée le") or infos.get("Créé le")
+        modifie_le = infos.get("Modifiée le") or infos.get("Modifié le")
 
         return RevueNumero(
             identifiant=identifiant,
@@ -114,7 +113,8 @@ class RevueNumeroParser(BaseParser[RevueNumero]):
             cree_le=cree_le,
             modifie_le=modifie_le,
             sommaire=infos.get("Sommaire"),
-            couverture=self._extract_couverture(element)
+            couverture=self._extract_couverture(element),
+            images_supplementaires=self._extract_images_supplementaires(element)
         )
 
     def _extract_id(self, element: Tag) -> int:
@@ -172,7 +172,25 @@ class RevueNumeroParser(BaseParser[RevueNumero]):
         return cree_le, modifie_le
 
     def _extract_couverture(self, element: Tag) -> str | None:
-        img = element.select_one(".couv img")
+        # Cover is usually in revue-side or album-main's siblings
+        parent = element.parent if element.name == "div" and "revue-main" in element.get("class", []) else element
+        img_link = parent.select_one("div.couv a.browse-couvertures") or parent.select_one("div.couv a")
+        if img_link and img_link.get("href"):
+            return img_link.get("href")
+        
+        img = parent.select_one("div.couv img")
         if img:
             return img.get("src")
         return None
+
+    def _extract_images_supplementaires(self, element: Tag) -> list[str]:
+        images = []
+        parent = element.parent if element.name == "div" and "revue-main" in element.get("class", []) else element
+        verso = parent.select_one("div.revue-verso")
+        if verso:
+            links = verso.select("a")
+            for link in links:
+                href = link.get("href")
+                if href:
+                    images.append(href)
+        return images

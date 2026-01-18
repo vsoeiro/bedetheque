@@ -73,9 +73,12 @@ class RevueScraper(BaseScraper[Revue]):
         revue = self._parser.parse(html)
         revue.url = url
         
+        # Extract slug from URL (e.g., revue-Metal-Hurlant)
+        slug = url.split("/")[-1].replace(".html", "").split("__")[0]
+        
         # 2. Extract issues from first page
         soup = BeautifulSoup(html, "lxml")
-        numeros = self._extract_numeros_from_soup(soup, url)
+        numeros = self._extract_numeros_from_soup(soup, slug)
         
         # 3. Handle pagination
         # Pattern: __1.html, __2.html, etc.
@@ -101,7 +104,7 @@ class RevueScraper(BaseScraper[Revue]):
             try:
                 next_html = await self._session.fetch_page(next_url)
                 soup = BeautifulSoup(next_html, "lxml")
-                next_numeros = self._extract_numeros_from_soup(soup, url)
+                next_numeros = self._extract_numeros_from_soup(soup, slug)
                 if not next_numeros:
                     break
                 numeros.extend(next_numeros)
@@ -116,7 +119,7 @@ class RevueScraper(BaseScraper[Revue]):
             
         return revue
 
-    def _extract_numeros_from_soup(self, soup: BeautifulSoup, revue_url: str) -> list[RevueNumero]:
+    def _extract_numeros_from_soup(self, soup: BeautifulSoup, revue_slug: str) -> list[RevueNumero]:
         """
         Extract all issue blocks from a parsed HTML page.
         """
@@ -127,7 +130,7 @@ class RevueScraper(BaseScraper[Revue]):
             try:
                 # The ID is usually in an anchor inside the parent LI or before the div
                 # but parse_element's _extract_id handles finding it in the element or nearby
-                numero = self.numero_parser.parse_element(element, revue_url)
+                numero = self.numero_parser.parse_element(element, revue_slug)
                 numeros.append(numero)
             except Exception as e:
                 logger.error(f"Error parsing revue issue: {e}")
