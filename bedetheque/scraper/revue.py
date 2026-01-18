@@ -81,7 +81,7 @@ class RevueScraper(BaseScraper[Revue]):
 
         # 4. Save to repository if provided
         if self._repo:
-            revue.numeros_list = numeros
+            revue.numeros = numeros
             await self._repo.save(revue)
         elif self._numero_repo:
             # Fallback if only numero_repo is provided

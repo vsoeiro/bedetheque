@@ -16,7 +16,7 @@ class Revue(Base):
     url: Mapped[str] = mapped_column(String, primary_key=True)
 
     # Relationship to issues
-    numeros_list: Mapped[List["RevueNumero"]] = relationship(back_populates="revue", cascade="all, delete-orphan")
+    numeros: Mapped[List["RevueNumero"]] = relationship(back_populates="revue", cascade="all, delete-orphan")
 
     def __repr__(self) -> str:
         return f"<Revue(titre={self.titre}, url={self.url})>"
@@ -60,7 +60,7 @@ class RevueNumero(Base):
     images_supplementaires: Mapped[List[str]] = mapped_column(JSON, default=list)
 
     # Relationship back to revue
-    revue: Mapped["Revue"] = relationship(back_populates="numeros_list")
+    revue: Mapped["Revue"] = relationship(back_populates="numeros")
 
     def __repr__(self) -> str:
         return f"<RevueNumero(id={self.identifiant}, titre={self.titre})>"

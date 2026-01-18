@@ -20,7 +20,7 @@ class RevueRepository(BaseRepository[Revue]):
         """
         Fetch revue by its URL (acting as ID).
         """
-        stmt = select(Revue).where(Revue.url == id).options(selectinload(Revue.numeros_list))
+        stmt = select(Revue).where(Revue.url == id).options(selectinload(Revue.numeros))
         result = await self._session.execute(stmt)
         return result.scalar_one_or_none()
 

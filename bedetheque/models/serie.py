@@ -43,7 +43,7 @@ class Album(Base):
     albums_composants: Mapped[Optional[List[int]]] = mapped_column(JSON, nullable=True)
 
     # Relationship back to series
-    serie: Mapped["Serie"] = relationship(back_populates="albums_list")
+    serie: Mapped["Serie"] = relationship(back_populates="albums")
 
     def __repr__(self) -> str:
         return f"<Album(id={self.identifiant}, titre={self.titre})>"
@@ -69,12 +69,7 @@ class Serie(Base):
     url: Mapped[str | None] = mapped_column(String, nullable=True)
 
     # Relationship to albums
-    # Renamed to avoid name collision with Pydantic-like behavior if any
-    albums_list: Mapped[List["Album"]] = relationship(back_populates="serie", cascade="all, delete-orphan")
-
-    @property
-    def albums(self) -> List["Album"]:
-        return self.albums_list
+    albums: Mapped[List["Album"]] = relationship(back_populates="serie", cascade="all, delete-orphan")
 
     def __repr__(self) -> str:
         return f"<Serie(id={self.identifiant}, titre={self.titre})>"

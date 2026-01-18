@@ -21,7 +21,7 @@ class SerieRepository(BaseRepository[Serie]):
         """
         Get serie by ID, including its albums.
         """
-        stmt = select(Serie).where(Serie.identifiant == id).options(selectinload(Serie.albums_list))
+        stmt = select(Serie).where(Serie.identifiant == id).options(selectinload(Serie.albums))
         result = await self._session.execute(stmt)
         return result.scalar_one_or_none()
 

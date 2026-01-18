@@ -56,8 +56,13 @@ class Database:
         """
         Initialize the database schema by creating all tables.
         """
+        # Import models here to register them with Base.metadata
+        import bedetheque.models.auteur  # noqa: F401
+        import bedetheque.models.serie   # noqa: F401
+        import bedetheque.models.revue   # noqa: F401
+        import bedetheque.models.jobs    # noqa: F401
+
         async with self.engine.begin() as conn:
-            # This will be populated as we import models
             await conn.run_sync(Base.metadata.create_all)
         logger.info("Database schema initialized.")
 

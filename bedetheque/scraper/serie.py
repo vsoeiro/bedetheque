@@ -50,7 +50,7 @@ class SerieScraper(BaseScraper[Serie]):
                 paginated_html = await self._session.fetch_page(paginated_url)
                 # Re-parse but update the albums list
                 full_serie = self._parser.parse(paginated_html)
-                serie.albums_list = full_serie.albums_list
+                serie.albums = full_serie.albums
             except Exception as e:
                 logger.error(f"Error fetching paginated albums: {e}")
 
