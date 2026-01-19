@@ -1,67 +1,51 @@
-# Bedetheque Scraper 📚🔍
+# <img src="bedetheque/resources/logo.png" align="left" width="48" height="48" style="margin-right: 15px;"> Bedetheque Scraper
 
-![Bedetheque Scraper Logo](bedetheque/resources/logo.png)
+A robust and scalable toolkit for extracting data from the **Bedetheque.com** portal. Designed to work as a flexible research wrapper for comic book metadata.
 
-Um toolkit robusto e escalável para extração de dados do portal **Bedetheque.com**, com suporte nativo a Supabase e automação via GitHub Actions.
+## ✨ Features
 
-## ✨ Funcionalidades
+- **Comprehensive Scraping**: Detailed extraction of Authors, Series, Albums, and Magazines (Revues).
+- **Relational Mapping**: Automatically maps connections between authors and their works.
+- **Async Architecture**: Built on top of `httpx` and `SQLAlchemy Async` for high-performance data handling.
+- **Throttling**: Integrated rate limiting to respect server boundaries.
+- **Clean Models**: Rich domain models for easy integration into your own applications.
 
-- **Scraping Completo**: Extração detalhada de Autores, Séries, Álbuns e Revues.
-- **Relacionamentos**: Mapeia automaticamente as conexões entre autores e suas obras.
-- **Cloud-Ready**: Integrado ao **Supabase (PostgreSQL)** via SQLAlchemy Assíncrono.
-- **Resiliência**: Sistema de fila de jobs para processamento incremental e tolerante a falhas.
-- **Automação**: Workflows pré-configurados para GitHub Actions (Job Discovery & Workers).
-- **Throttling**: Rate limiting integrado para respeitar os limites do servidor.
+## 🚀 Getting Started
 
-## 🚀 Como Começar
-
-### 1. Pré-requisitos
+### 1. Prerequisites
 - Python 3.11+
-- Uma conta no [Supabase](https://supabase.com)
+- Async-compatible database (e.g., PostgreSQL or SQLite)
 
-### 2. Instalação
+### 2. Installation
 ```bash
 pip install -r requirements.txt
 ```
-*(Certifique-se de instalar `sqlalchemy`, `asyncpg`, `httpx`, `beautifulsoup4` e `python-dotenv`)*
+*(Ensure `sqlalchemy`, `asyncpg`, `httpx`, `beautifulsoup4`, and `python-dotenv` are installed)*
 
-### 3. Configuração
-Crie um arquivo `.env` na raiz (veja o `.env.example`):
+### 3. Configuration
+Create a `.env` file in the root directory (see `.env.example`):
 ```env
 DATABASE_URL=postgresql+asyncpg://user:password@host:5432/postgres
 REQUESTS_PER_SECOND=2
-BATCH_SIZE=15
 ```
 
-### 4. Primeiros Passos
-Para testar sua conexão com o Supabase e inicializar o banco:
-```bash
-python scripts/test_supabase.py
-```
+### 4. Basic Usage
+Check out the `scripts/examples` directory for ready-to-use research scripts:
 
-Para descobrir novas URLs e popular a fila:
-```bash
-python scripts/discover_all.py
-```
+- **Search Series**: `python scripts/examples/example_serie.py`
+- **Research Authors**: `python scripts/examples/example_auteur.py`
+- **Browse Magazines**: `python scripts/examples/example_revue.py`
 
-Para processar um lote de tarefas:
-```bash
-python scripts/worker.py
-```
+## 📁 Project Structure
 
-## 📁 Estrutura do Projeto
+- `bedetheque/`: Core library (Models, Parsers, Scrapers, Repositories).
+- `scripts/`: Operational and utility scripts.
+- `scripts/examples/`: Reference implementations for each entity research.
 
-- `bedetheque/`: Core da biblioteca (Models, Parsers, Scrapers, Repositories).
-- `scripts/`: Scripts de automação para Discovery e Workers.
-- `scripts/examples/`: Exemplos de uso básico para cada entidade.
-- `.github/workflows/`: Orquestração automática do scraping.
-
-## 🛠️ Tecnologias
-- **Sessão HTTP**: [HTTPX](https://www.python-httpx.org/)
-- **Parsing**: [BeautifulSoup4](https://www.crummy.com/software/BeautifulSoup/)
-- **ORM**: [SQLAlchemy 2.0 (Async)](https://www.sqlalchemy.org/)
-- **Banco de Dados**: [PostgreSQL (Supabase)](https://supabase.com/)
-- **CI/CD**: GitHub Actions
+## 🛠️ Built With
+- **HTTP Client**: [HTTPX](https://www.python-httpx.org/)
+- **HTML Parsing**: [BeautifulSoup4](https://www.crummy.com/software/BeautifulSoup/)
+- **Data Layer**: [SQLAlchemy 2.0 (Async)](https://www.sqlalchemy.org/)
 
 ---
-*Desenvolvido com ❤️ para a comunidade de colecionadores de BD.*
+*Developed with ❤️ for the comic book collector community.*
