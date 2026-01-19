@@ -1,5 +1,5 @@
 from typing import List, Optional
-from sqlalchemy import select, delete
+from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from bedetheque.models.revue import Revue, RevueNumero
 from .base import BaseRepository
@@ -8,13 +8,7 @@ class RevueRepository(BaseRepository[Revue]):
     """
     SQLAlchemy repository for Revue entities.
     """
-
-    async def save(self, entity: Revue) -> None:
-        """
-        Save or update a revue.
-        """
-        await self._session.merge(entity)
-        await self._session.commit()
+    model_class = Revue
 
     async def get_by_id(self, id: str) -> Optional[Revue]:
         """
@@ -29,32 +23,16 @@ class RevueRepository(BaseRepository[Revue]):
         return await self.get_by_id(url)
 
     async def get_all(self) -> List[Revue]:
-        """Fetch all revues."""
+        """Fetch all revues ordered by title."""
         result = await self._session.execute(select(Revue).order_by(Revue.titre))
         return list(result.scalars().all())
-
-    async def delete(self, id: str) -> bool:
-        """Delete revue by its URL."""
-        result = await self._session.execute(delete(Revue).where(Revue.url == id))
-        await self._session.commit()
-        return result.rowcount > 0
 
 
 class RevueNumeroRepository(BaseRepository[RevueNumero]):
     """
     SQLAlchemy repository for RevueNumero data.
     """
-
-    async def save(self, entity: RevueNumero) -> None:
-        """
-        Save a revue issue.
-        """
-        await self._session.merge(entity)
-        await self._session.commit()
-
-    async def get_by_id(self, id: int) -> Optional[RevueNumero]:
-        """Fetch issue by its ID."""
-        return await self._session.get(RevueNumero, id)
+    model_class = RevueNumero
 
     async def get_by_revue(self, revue_url: str) -> List[RevueNumero]:
         """Fetch all issues for a given revue."""
@@ -67,8 +45,3 @@ class RevueNumeroRepository(BaseRepository[RevueNumero]):
         result = await self._session.execute(select(RevueNumero).order_by(RevueNumero.identifiant))
         return list(result.scalars().all())
 
-    async def delete(self, id: int) -> bool:
-        """Delete issue by its ID."""
-        result = await self._session.execute(delete(RevueNumero).where(RevueNumero.identifiant == id))
-        await self._session.commit()
-        return result.rowcount > 0
