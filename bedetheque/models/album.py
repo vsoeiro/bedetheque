@@ -4,6 +4,8 @@ from .auteur import Auteur
 
 
 class Album(BaseModel):
+    model_config = {"arbitrary_types_allowed": True}
+
     identifiant: int
     identifiant_serie: int
 

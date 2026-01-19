@@ -1,4 +1,4 @@
 from .database import Database
-from .repositories import AuteurRepository, SerieRepository
+from .repositories import AuteurRepository, SerieRepository, AlbumRepository, RevueRepository, RevueNumeroRepository, BaseRepository
 
-__all__ = ["Database", "AuteurRepository", "SerieRepository"]
+__all__ = ["Database", "AuteurRepository", "SerieRepository", "AlbumRepository", "RevueRepository", "RevueNumeroRepository", "BaseRepository"]
