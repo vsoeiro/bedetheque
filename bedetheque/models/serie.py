@@ -1,5 +1,5 @@
 from typing import List, Optional
-from sqlalchemy import String, Integer, Text, ForeignKey, JSON, Table, Column
+from sqlalchemy import String, Integer, Text, ForeignKey, Table, Column
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from bedetheque.db.database import Base
 
@@ -37,8 +37,10 @@ class Album(Base):
     isbn: Mapped[str | None] = mapped_column(String, nullable=True)
     planches: Mapped[int | None] = mapped_column(Integer, nullable=True)
     poids: Mapped[str | None] = mapped_column(String, nullable=True)
+    cycle: Mapped[str | None] = mapped_column(String, nullable=True)
     
-    autres_infos: Mapped[Optional[List[str]]] = mapped_column(JSON, nullable=True)
+    # Autres infos via association table
+    infos: Mapped[List["Info"]] = relationship(secondary="album_infos")
     info_edition: Mapped[str | None] = mapped_column(String, nullable=True)
     
     cree_le: Mapped[str | None] = mapped_column(String, nullable=True)
@@ -92,4 +94,5 @@ class Serie(Base):
 # Import here to avoid circular dependency
 from bedetheque.models.album_auteur import AlbumAuteur  # noqa: E402, F401
 from bedetheque.models.tag import Tag  # noqa: E402, F401
+from bedetheque.models.album_info import Info  # noqa: E402, F401
 
