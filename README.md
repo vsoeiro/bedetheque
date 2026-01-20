@@ -1,4 +1,4 @@
-# <img src="bedetheque/resources/logo.png" align="left" width="48" height="48" style="margin-right: 15px;"> Bedetheque Scraper
+# <img src="resources/logo.png" align="left" width="48" height="48" style="margin-right: 15px;"> Bedetheque Scraper
 
 A robust and scalable toolkit for extracting data from the **Bedetheque.com** portal. Designed to work as a flexible research wrapper for comic book metadata.
 
