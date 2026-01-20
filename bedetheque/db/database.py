@@ -60,6 +60,7 @@ class Database:
         import bedetheque.models.auteur  # noqa: F401
         import bedetheque.models.serie   # noqa: F401
         import bedetheque.models.album_auteur  # noqa: F401
+        import bedetheque.models.tag  # noqa: F401
         import bedetheque.models.revue   # noqa: F401
         import bedetheque.models.jobs    # noqa: F401
 

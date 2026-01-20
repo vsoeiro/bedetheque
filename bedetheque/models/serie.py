@@ -1,7 +1,16 @@
 from typing import List, Optional
-from sqlalchemy import String, Integer, Text, ForeignKey, JSON
+from sqlalchemy import String, Integer, Text, ForeignKey, JSON, Table, Column
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from bedetheque.db.database import Base
+
+# Association table for Album self-referencing (integrals contain albums)
+album_composants = Table(
+    "album_composants",
+    Base.metadata,
+    Column("integral_id", Integer, ForeignKey("albums.identifiant"), primary_key=True),
+    Column("album_id", Integer, ForeignKey("albums.identifiant"), primary_key=True),
+)
+
 
 class Album(Base):
     """
@@ -38,7 +47,13 @@ class Album(Base):
     collection: Mapped[str | None] = mapped_column(String, nullable=True)
     couverture: Mapped[str | None] = mapped_column(String, nullable=True)
     
-    albums_composants: Mapped[Optional[List[int]]] = mapped_column(JSON, nullable=True)
+    # Self-referencing: albums that compose this integral
+    albums_composants: Mapped[List["Album"]] = relationship(
+        "Album",
+        secondary=album_composants,
+        primaryjoin="Album.identifiant == album_composants.c.integral_id",
+        secondaryjoin="Album.identifiant == album_composants.c.album_id",
+    )
 
     # Relationship back to series
     serie: Mapped["Serie"] = relationship(back_populates="albums")
@@ -60,7 +75,8 @@ class Serie(Base):
     langue: Mapped[str | None] = mapped_column(String, nullable=True)
     statut: Mapped[str | None] = mapped_column(String, nullable=True)
     
-    tags: Mapped[Optional[List[str]]] = mapped_column(JSON, nullable=True)
+    # Tags via association table
+    tags: Mapped[List["Tag"]] = relationship(secondary="serie_tags")
     resume: Mapped[str | None] = mapped_column(Text, nullable=True)
     
     couverture: Mapped[str | None] = mapped_column(String, nullable=True)
@@ -75,3 +91,5 @@ class Serie(Base):
 
 # Import here to avoid circular dependency
 from bedetheque.models.album_auteur import AlbumAuteur  # noqa: E402, F401
+from bedetheque.models.tag import Tag  # noqa: E402, F401
+
