@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 T = TypeVar("T")
 
+
 class BaseRepository(ABC, Generic[T]):
     """
     Base repository interface for asynchronous CRUD operations using SQLAlchemy.

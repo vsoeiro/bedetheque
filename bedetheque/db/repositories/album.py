@@ -6,6 +6,7 @@ from bedetheque.models.album_auteur import AlbumAuteur
 from bedetheque.models.auteur import Auteur
 from .base import BaseRepository
 
+
 class AlbumRepository(BaseRepository[Album]):
     """
     Repository for managing Album entities.

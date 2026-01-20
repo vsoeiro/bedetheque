@@ -2,6 +2,7 @@ from sqlalchemy import String, Integer, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from bedetheque.db.database import Base
 
+
 class AlbumAuteur(Base):
     """
     Association between Album and Auteur with role.

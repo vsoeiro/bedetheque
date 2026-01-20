@@ -10,6 +10,7 @@ from .base import BaseScraper
 
 logger = logging.getLogger(__name__)
 
+
 class RevueScraper(BaseScraper[Revue]):
     """
     Scraper for Bedetheque revues.

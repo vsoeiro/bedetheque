@@ -1,24 +1,33 @@
 import re
 from bs4 import BeautifulSoup, Tag
-from bedetheque.models import Album, Auteur
+from typing import Dict, List, Tuple
+
+from bedetheque.models.serie import Album
+from bedetheque.models.auteur import Auteur
 from .base import BaseParser
+
 
 class AlbumParser(BaseParser[Album]):
     """
     Parser for individual album blocks within a series page on bedetheque.com.
+    
+    Returns Album (SQLAlchemy) and a dict of authors by role for separate persistence.
     """
 
-    def parse(self, html: str) -> Album:
+    def parse(self, html: str) -> Tuple[Album, Dict[str, List[Auteur]]]:
         """
         Parse raw HTML of a single album block.
+        
+        Returns
+        -------
+        Tuple[Album, Dict[str, List[Auteur]]]
+            The album and a dictionary of authors by role.
         """
         soup = BeautifulSoup(html, "lxml")
-        # If the input is a full page, this might not work as expected, 
-        # but usually we'll call parse_element instead.
         element = soup.find("li", class_=lambda x: x and "album" in x) or soup.body
-        return self.parse_element(element, 0) # identifiant_serie=0 as default
+        return self.parse_element(element, 0)
 
-    def parse_element(self, element: Tag, identifiant_serie: int) -> Album:
+    def parse_element(self, element: Tag, identifiant_serie: int) -> Tuple[Album, Dict[str, List[Auteur]]]:
         """
         Parse a BeautifulSoup Tag representing an album block.
 
@@ -31,44 +40,43 @@ class AlbumParser(BaseParser[Album]):
 
         Returns
         -------
-        Album
-            The parsed album data.
+        Tuple[Album, Dict[str, List[Auteur]]]
+            The album and a dictionary of authors by role (scenario, dessin, couleurs, lettrage).
         """
         identifiant = self._extract_id(element)
         titre, numero = self._extract_titre_numero(element)
         
         infos = self._extract_infos_dict(element)
         
-        scenario = self._extract_authors(element, "Scénario")
-        dessin = self._extract_authors(element, "Dessin")
-        couleurs = self._extract_authors(element, "Couleurs")
-        lettrage = self._extract_authors(element, "Lettrage")
+        # Extract authors by role (to be saved separately via AlbumAuteur)
+        auteurs_by_role = {
+            "scenario": self._extract_authors(element, "Scénario") or [],
+            "dessin": self._extract_authors(element, "Dessin") or [],
+            "couleurs": self._extract_authors(element, "Couleurs") or [],
+            "lettrage": self._extract_authors(element, "Lettrage") or [],
+        }
 
         # Extract dates
         cree_le_raw = infos.get("Créé le")
         cree_le, modifie_le = self._extract_dates(cree_le_raw)
 
-        # Extraction of albums composing an integral
-        albums_composants = self._extract_albums_composants(element)
-
         # EO Status
         eo = self._extract_eo(element)
         
         # Clean and filter autres_infos
-        autres_infos = [v for k, v in infos.items() if k not in ["Identifiant", "Scénario", "Dessin", "Couleurs", "Lettrage", "Dépot légal", "Achev. impr.", "Estimation", "Editeur", "Format", "ISBN", "Planches", "Poids", "Créé le", "Modifié le"] and v and v.strip()]
+        exclude_keys = ["Identifiant", "Scénario", "Dessin", "Couleurs", "Lettrage", 
+                        "Dépot légal", "Achev. impr.", "Estimation", "Editeur", 
+                        "Format", "ISBN", "Planches", "Poids", "Créé le", "Modifié le"]
+        autres_infos = [v for k, v in infos.items() if k not in exclude_keys and v and v.strip()]
         if eo:
             autres_infos.insert(0, "Edition originale")
 
-        # Create Album object
-        return Album(
+        # Create SQLAlchemy Album (without author fields)
+        album = Album(
             identifiant=identifiant,
             identifiant_serie=identifiant_serie,
             titre=titre,
             numero=numero,
-            scenario=scenario,
-            dessin=dessin,
-            couleurs=couleurs,
-            lettrage=lettrage,
             depot_legal=infos.get("Dépot légal"),
             achev_impr=infos.get("Achev. impr."),
             estimation=infos.get("Estimation"),
@@ -77,21 +85,21 @@ class AlbumParser(BaseParser[Album]):
             isbn=infos.get("ISBN"),
             planches=int(infos.get("Planches")) if infos.get("Planches") and infos.get("Planches").isdigit() else None,
             poids=infos.get("Poids"),
-            autres_infos=autres_infos,
+            autres_infos=autres_infos if autres_infos else None,
             info_edition=infos.get("Info édition"),
             cree_le=cree_le,
             modifie_le=modifie_le,
             collection=infos.get("Collection"),
             couverture=self._extract_couverture(element),
-            albums_composants=albums_composants,
         )
+
+        return album, auteurs_by_role
 
     def _extract_id(self, element: Tag) -> int:
         anchor = element.find("a", attrs={"name": True})
         if anchor:
             return int(anchor["name"])
         
-        # Try finding in text
         identifiant_label = element.find("label", string=re.compile("Identifiant", re.I))
         if identifiant_label:
             text = identifiant_label.next_sibling
@@ -108,15 +116,12 @@ class AlbumParser(BaseParser[Album]):
             titre_link = element.select_one("h3")
             
         full_text = titre_link.get_text(strip=True)
-        # Handle cases like "1. Title" or "INT01 . Cycle 1" or "INT . Title"
-        # Regex to capture potential INT prefix
         match = re.match(r"(INT\d*|\d+)\s*\.\s*(.*)", full_text, re.S)
         if match:
             numero = match.group(1).strip()
             titre = re.sub(r"\s+", " ", match.group(2)).strip()
             return titre, numero
         
-        # Fallback cleaning
         cleaned_text = re.sub(r"\s+", " ", full_text).strip()
         return cleaned_text, None
 
@@ -124,7 +129,6 @@ class AlbumParser(BaseParser[Album]):
         if not raw_date:
             return None, None
         
-        # Example: "31/05/2001(modifié le 20/04/2020 14:21)"
         cree_le, modifie_le = raw_date, None
         if "(modifié le " in raw_date:
             parts = raw_date.split("(modifié le ")
@@ -134,44 +138,11 @@ class AlbumParser(BaseParser[Album]):
         return cree_le, modifie_le
 
     def _extract_eo(self, element: Tag) -> bool:
-        # Check for icon-eo
         if element.select_one(".icon-eo"):
             return True
-        # Check for RechEO=1 in links (common in collection links for EO)
         for a in element.find_all("a", href=re.compile("RechEO=1")):
             return True
         return False
-
-    def _extract_albums_composants(self, element: Tag) -> list[int] | None:
-        # Preferred method: look for links with images of class 'integrale'
-        ids = []
-        for img in element.select("img.integrale"):
-            a = img.find_parent("a")
-            if a:
-                href = a.get("href", "")
-                match = re.search(r"-(\d+)\.html$", href)
-                if match:
-                    ids.append(int(match.group(1)))
-        
-        if ids:
-            return list(dict.fromkeys(ids)) # Remove duplicates while preserving order
-            
-        # Fallback: search for text "Albums composant l'intégrale"
-        # Using a more flexible regex for potential encoding/whitespace issues
-        target_li = None
-        for li in element.find_all(["li", "div"]):
-            if re.search(r"Albums composant l'.*nt.grale", li.get_text(), re.I):
-                target_li = li
-                break
-
-        if target_li:
-            for a in target_li.find_all("a"):
-                href = a.get("href", "")
-                match = re.search(r"-(\d+)\.html$", href)
-                if match and int(match.group(1)) not in ids:
-                    ids.append(int(match.group(1)))
-        
-        return ids if ids else None
 
     def _extract_infos_dict(self, element: Tag) -> dict[str, str]:
         infos = {}
@@ -180,12 +151,12 @@ class AlbumParser(BaseParser[Album]):
             label = li.find("label")
             if label:
                 key = label.get_text(strip=True).replace(" :", "").replace(":", "")
-                # Get text after label
                 value = li.get_text(strip=True).replace(label.get_text(strip=True), "").strip()
                 infos[key] = value
         return infos
 
-    def _extract_authors(self, element: Tag, role: str) -> list[Auteur] | None:
+    def _extract_authors(self, element: Tag, role: str) -> List[Auteur]:
+        """Extract authors for a given role, returning SQLAlchemy Auteur objects."""
         authors = []
         author_li = None
         for li in element.select("ul.infos li"):
@@ -195,7 +166,7 @@ class AlbumParser(BaseParser[Album]):
                 break
         
         if not author_li:
-            return None
+            return authors
         
         for author_link in author_li.find_all("a"):
             href = author_link.get("href", "")
@@ -203,7 +174,6 @@ class AlbumParser(BaseParser[Album]):
             if match:
                 identifiant = int(match.group(1))
                 full_name = author_link.get_text(strip=True)
-                # Split Name, Prenom if possible
                 if "," in full_name:
                     parts = full_name.split(",", 1)
                     nom, prenom = parts[0].strip(), parts[1].strip()
@@ -217,7 +187,7 @@ class AlbumParser(BaseParser[Album]):
                     url=href if href.startswith("http") else f"https://www.bedetheque.com{href}"
                 ))
         
-        return authors if authors else None
+        return authors
 
     def _extract_couverture(self, element: Tag) -> str | None:
         img = element.select_one(".couv img")

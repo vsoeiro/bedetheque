@@ -1,19 +1,20 @@
 import logging
-import re
-from bs4 import BeautifulSoup
 
 from bedetheque.http import BedethequeSession
 from bedetheque.models.serie import Serie
-from bedetheque.parsers.serie import SerieParser
+from bedetheque.parsers.serie import SerieParser, ParsedSerieData
 from bedetheque.db.repositories.serie import SerieRepository
 
 from .base import BaseScraper
 
 logger = logging.getLogger(__name__)
 
-class SerieScraper(BaseScraper[Serie]):
+
+class SerieScraper(BaseScraper[ParsedSerieData]):
     """
     Scraper for series pages on bedetheque.com.
+    
+    Scrapes series with all albums and their authors, persisting to database.
     """
 
     BASE_URL = "https://www.bedetheque.com"
@@ -32,13 +33,18 @@ class SerieScraper(BaseScraper[Serie]):
     async def get_by_url(self, url: str) -> Serie:
         """
         Scrape a series and its albums, including paginated albums.
+        
+        Returns
+        -------
+        Serie
+            The saved Serie entity.
         """
         logger.info(f"Scraping series from URL: {url}")
         
         # 1. Scrape main page
         html = await self._session.fetch_page(url)
-        serie = self._parser.parse(html)
-        serie.url = url
+        parsed_data = self._parser.parse(html)
+        parsed_data.serie.url = url
         
         # 2. Handle paginated albums if necessary (__10000 suffix)
         if self._has_more_albums(html):
@@ -48,17 +54,18 @@ class SerieScraper(BaseScraper[Serie]):
             
             try:
                 paginated_html = await self._session.fetch_page(paginated_url)
-                # Re-parse but update the albums list
-                full_serie = self._parser.parse(paginated_html)
-                serie.albums = full_serie.albums
+                full_parsed = self._parser.parse(paginated_html)
+                parsed_data.albums = full_parsed.albums
             except Exception as e:
                 logger.error(f"Error fetching paginated albums: {e}")
 
         # 3. Save to repository if provided
         if self._repo:
-            await self._repo.save(serie)
+            serie = await self._repo.save_with_albums(parsed_data)
+            logger.info(f"Saved serie '{serie.titre}' with {len(parsed_data.albums)} albums")
+            return serie
 
-        return serie
+        return parsed_data.serie
 
     def _has_more_albums(self, html: str) -> bool:
         """

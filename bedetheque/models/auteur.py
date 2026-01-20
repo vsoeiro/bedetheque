@@ -2,6 +2,7 @@ from sqlalchemy import String, Integer, Text
 from sqlalchemy.orm import Mapped, mapped_column
 from bedetheque.db.database import Base
 
+
 class Auteur(Base):
     """
     Model representing a comic book author.

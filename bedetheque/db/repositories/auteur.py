@@ -3,6 +3,7 @@ from sqlalchemy import select
 from bedetheque.models.auteur import Auteur
 from .base import BaseRepository
 
+
 class AuteurRepository(BaseRepository[Auteur]):
     """
     SQLAlchemy repository for Auteur entities.

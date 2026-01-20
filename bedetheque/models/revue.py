@@ -4,6 +4,7 @@ from sqlalchemy import String, Integer, Text, ForeignKey, JSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from bedetheque.db.database import Base
 
+
 class Revue(Base):
     """
     Model representing a magazine (revue) from bedetheque.com.

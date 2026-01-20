@@ -4,6 +4,7 @@ from sqlalchemy.orm import selectinload
 from bedetheque.models.revue import Revue, RevueNumero
 from .base import BaseRepository
 
+
 class RevueRepository(BaseRepository[Revue]):
     """
     SQLAlchemy repository for Revue entities.

@@ -4,16 +4,19 @@ from sqlalchemy import String, Integer, DateTime, Enum as SQLEnum, Text
 from sqlalchemy.orm import Mapped, mapped_column
 from bedetheque.db.database import Base
 
+
 class JobStatus(str, Enum):
     PENDING = "pending"
     RUNNING = "running"
     COMPLETED = "completed"
     FAILED = "failed"
 
+
 class EntityType(str, Enum):
     AUTEUR = "auteur"
     SERIE = "serie"
     REVUE = "revue"
+
 
 class ScrapingJob(Base):
     """

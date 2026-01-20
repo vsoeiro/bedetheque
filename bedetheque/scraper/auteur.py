@@ -5,6 +5,7 @@ from bedetheque.db.repositories.auteur import AuteurRepository
 
 from .base import BaseScraper
 
+
 class AuteurScraper(BaseScraper[Auteur]):
     """
     Scraper for author pages on bedetheque.com.
