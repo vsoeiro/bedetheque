@@ -15,12 +15,10 @@ class Album(Base):
     titre: Mapped[str] = mapped_column(String, nullable=False)
     numero: Mapped[str | None] = mapped_column(String, nullable=True)
 
-    # Simplified author storage for now (JSON or many-to-many later if needed)
-    # Storing names/roles as JSON to match current scraper output easily
-    scenario: Mapped[Optional[List[dict]]] = mapped_column(JSON, nullable=True)
-    dessin: Mapped[Optional[List[dict]]] = mapped_column(JSON, nullable=True)
-    couleurs: Mapped[Optional[List[dict]]] = mapped_column(JSON, nullable=True)
-    lettrage: Mapped[Optional[List[dict]]] = mapped_column(JSON, nullable=True)
+    # Author relationships via association table
+    auteurs: Mapped[List["AlbumAuteur"]] = relationship(
+        back_populates="album", cascade="all, delete-orphan"
+    )
 
     depot_legal: Mapped[str | None] = mapped_column(String, nullable=True)
     achev_impr: Mapped[str | None] = mapped_column(String, nullable=True)
@@ -73,3 +71,7 @@ class Serie(Base):
 
     def __repr__(self) -> str:
         return f"<Serie(id={self.identifiant}, titre={self.titre})>"
+
+
+# Import here to avoid circular dependency
+from bedetheque.models.album_auteur import AlbumAuteur  # noqa: E402, F401
