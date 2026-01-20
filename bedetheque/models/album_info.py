@@ -13,10 +13,17 @@ album_infos = Table(
 
 class Info(Base):
     """
-    Model representing an info/status for albums.
-    
+    SQLAlchemy model representing an info/status for albums.
+
     Infos are normalized to allow efficient querying across albums.
-    Examples: "Cette fiche est complète", "Edition originale"
+    Examples: "Cette fiche est complète", "Edition originale".
+
+    Attributes
+    ----------
+    id : int
+        Unique identifier for the info.
+    nome : str
+        The info text/label.
     """
     __tablename__ = "infos"
 

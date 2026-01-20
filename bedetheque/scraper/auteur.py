@@ -20,6 +20,16 @@ class AuteurScraper(BaseScraper[Auteur]):
     async def get_by_id(self, id: int) -> Auteur:
         """
         Fetch author by ID and save if repository is provided.
+
+        Parameters
+        ----------
+        id : int
+            The unique identifier of the author.
+
+        Returns
+        -------
+        Auteur
+            The fetched and optionally persisted author.
         """
         url = f"{self.BASE_URL}/auteur-{id}-BD-.html"
         auteur = await self.scrape(url)
@@ -30,6 +40,16 @@ class AuteurScraper(BaseScraper[Auteur]):
     async def get_by_url(self, url: str) -> Auteur:
         """
         Fetch author by full URL and save if repository is provided.
+
+        Parameters
+        ----------
+        url : str
+            The full URL to the author's page.
+
+        Returns
+        -------
+        Auteur
+            The fetched and optionally persisted author.
         """
         auteur = await self.scrape(url)
         if self._repo:

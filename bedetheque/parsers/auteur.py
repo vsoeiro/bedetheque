@@ -60,6 +60,18 @@ class AuteurParser(BaseParser[Auteur]):
         )
 
     def _extract_id(self, soup: BeautifulSoup) -> int:
+        """Extract author ID from page meta tags.
+
+        Returns
+        -------
+        int
+            The author's unique identifier.
+
+        Raises
+        ------
+        ValueError
+            If the author ID cannot be extracted from the page.
+        """
         # Try to find ID from canonical URL or og:url
         og_url = soup.find("meta", property="og:url")
         if og_url and og_url.get("content"):
@@ -76,6 +88,18 @@ class AuteurParser(BaseParser[Auteur]):
         raise ValueError("Could not extract author ID from page")
 
     def _extract_name(self, soup: BeautifulSoup) -> tuple[str, str | None]:
+        """Extract author name from page title or header.
+
+        Returns
+        -------
+        tuple[str, str | None]
+            Tuple of (last_name, first_name). First name may be None.
+
+        Raises
+        ------
+        ValueError
+            If the author name cannot be extracted from the page.
+        """
         # Try h1 or title with format "Nom, Prenom"
         title = soup.find("title")
         if title:
@@ -97,6 +121,13 @@ class AuteurParser(BaseParser[Auteur]):
         raise ValueError("Could not extract author name from page")
 
     def _extract_biographie(self, soup: BeautifulSoup) -> str | None:
+        """Extract author biography text from the page.
+
+        Returns
+        -------
+        str or None
+            The biography text if found, None otherwise.
+        """
         # Look for biography section
         bio_section = soup.select_one(".biographie, [class*='bio']")
         if bio_section:
@@ -112,6 +143,13 @@ class AuteurParser(BaseParser[Auteur]):
         return None
 
     def _extract_birth_info(self, soup: BeautifulSoup) -> tuple[str | None, str | None]:
+        """Extract birth year and nationality from biography text.
+
+        Returns
+        -------
+        tuple[str | None, str | None]
+            Tuple of (birth_year, nationality). Either or both may be None.
+        """
         # Look for birth info in biography or dedicated field
         # Format usually: "né en 1972 à Paris"
         bio = self._extract_biographie(soup) or ""
@@ -132,6 +170,13 @@ class AuteurParser(BaseParser[Auteur]):
         return naissance, nationalite
 
     def _extract_photo(self, soup: BeautifulSoup) -> str | None:
+        """Extract author photo URL from the page.
+
+        Returns
+        -------
+        str or None
+            The photo URL if found, None otherwise.
+        """
         # Look for author photo
         photo = soup.select_one(".auteur-photo img, .photo-auteur img, img[alt*='photo']")
         if photo and photo.get("src"):
@@ -139,6 +184,13 @@ class AuteurParser(BaseParser[Auteur]):
         return None
 
     def _extract_url(self, soup: BeautifulSoup) -> str | None:
+        """Extract canonical URL for the author page.
+
+        Returns
+        -------
+        str or None
+            The canonical URL if found, None otherwise.
+        """
         canonical = soup.find("link", rel="canonical")
         if canonical and canonical.get("href"):
             return canonical["href"]

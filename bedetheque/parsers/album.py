@@ -103,10 +103,22 @@ class AlbumParser(BaseParser[Album]):
         return album, auteurs_by_role, info_strings, composants_ids
 
     def _extract_id(self, element: Tag) -> int:
+        """Extract album ID from the element.
+
+        Returns
+        -------
+        int
+            The album's unique identifier.
+
+        Raises
+        ------
+        ValueError
+            If the album ID cannot be extracted.
+        """
         anchor = element.find("a", attrs={"name": True})
         if anchor:
             return int(anchor["name"])
-        
+
         identifiant_label = element.find("label", string=re.compile("Identifiant", re.I))
         if identifiant_label:
             text = identifiant_label.next_sibling
@@ -114,14 +126,21 @@ class AlbumParser(BaseParser[Album]):
                 match = re.search(r"(\d+)", text.get_text())
                 if match:
                     return int(match.group(1))
-        
+
         raise ValueError("Could not extract album ID")
 
     def _extract_titre_numero(self, element: Tag) -> tuple[str, str | None]:
+        """Extract title and number from album element.
+
+        Returns
+        -------
+        tuple[str, str | None]
+            Tuple of (title, number). Number may be None if not found.
+        """
         titre_link = element.select_one(".album-main h3 a.titre span[itemprop='name']")
         if not titre_link:
             titre_link = element.select_one("h3")
-            
+
         full_text = titre_link.get_text(strip=True)
         # Issue 1: Added HS pattern for Hors-Série albums
         match = re.match(r"(INT\d*|HS\d*|\d+)\s*\.\s*(.*)", full_text, re.S)
@@ -129,7 +148,7 @@ class AlbumParser(BaseParser[Album]):
             numero = match.group(1).strip()
             titre = re.sub(r"\s+", " ", match.group(2)).strip()
             return titre, numero
-        
+
         cleaned_text = re.sub(r"\s+", " ", full_text).strip()
         return cleaned_text, None
 
@@ -172,6 +191,13 @@ class AlbumParser(BaseParser[Album]):
         return None
 
     def _extract_eo(self, element: Tag) -> bool:
+        """Check if album is an Edition Originale.
+
+        Returns
+        -------
+        bool
+            True if the album is an Edition Originale, False otherwise.
+        """
         if element.select_one(".icon-eo"):
             return True
         for a in element.find_all("a", href=re.compile("RechEO=1")):
@@ -208,7 +234,13 @@ class AlbumParser(BaseParser[Album]):
         return info_strings
 
     def _extract_infos_dict(self, element: Tag) -> dict[str, str]:
-        """Extract key-value pairs from the infos list."""
+        """Extract key-value pairs from the infos list.
+
+        Returns
+        -------
+        dict[str, str]
+            Dictionary of field names to values.
+        """
         infos = {}
         info_list = element.select("ul.infos li")
         for li in info_list:
@@ -271,6 +303,13 @@ class AlbumParser(BaseParser[Album]):
         return authors
 
     def _extract_couverture(self, element: Tag) -> str | None:
+        """Extract album cover image URL.
+
+        Returns
+        -------
+        str or None
+            The cover image URL if found, None otherwise.
+        """
         img = element.select_one(".couv img")
         if img:
             return img.get("src")

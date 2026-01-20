@@ -11,8 +11,17 @@ class RevueParser(BaseParser[Revue]):
     """
 
     def parse(self, html: str) -> Revue:
-        """
-        Parse raw HTML of a revue page.
+        """Parse raw HTML of a revue page.
+
+        Parameters
+        ----------
+        html : str
+            The raw HTML content of the revue page.
+
+        Returns
+        -------
+        Revue
+            The parsed revue entity.
         """
         soup = BeautifulSoup(html, "lxml")
         
@@ -36,6 +45,13 @@ class RevueParser(BaseParser[Revue]):
         )
 
     def _extract_first_issue_infos(self, soup: BeautifulSoup) -> dict[str, str]:
+        """Extract info fields from the first issue on the page.
+
+        Returns
+        -------
+        dict[str, str]
+            Dictionary of field names to values.
+        """
         infos = {}
         first_issue = soup.select_one("ul.infos")
         if first_issue:
@@ -54,8 +70,17 @@ class RevueListParser(BaseParser[List[RevueListItem]]):
     """
 
     def parse(self, html: str) -> List[RevueListItem]:
-        """
-        Parse revue listing HTML.
+        """Parse revue listing HTML.
+
+        Parameters
+        ----------
+        html : str
+            The raw HTML content of the listing page.
+
+        Returns
+        -------
+        List[RevueListItem]
+            List of revue items found on the page.
         """
         soup = BeautifulSoup(html, "lxml")
         revues = []
@@ -90,6 +115,20 @@ class RevueNumeroParser(BaseParser[RevueNumero]):
         return self.parse_element(element, "")
 
     def parse_element(self, element: Tag, identifiant_revue: str) -> RevueNumero:
+        """Parse a BeautifulSoup Tag representing a revue issue.
+
+        Parameters
+        ----------
+        element : Tag
+            The BeautifulSoup Tag of the issue.
+        identifiant_revue : str
+            The URL of the parent revue.
+
+        Returns
+        -------
+        RevueNumero
+            The parsed revue issue entity.
+        """
         identifiant = self._extract_id(element)
         titre, numero = self._extract_titre_numero(element)
         infos = self._extract_infos_dict(element)
@@ -118,13 +157,25 @@ class RevueNumeroParser(BaseParser[RevueNumero]):
         )
 
     def _extract_id(self, element: Tag) -> int:
+        """Extract issue ID from the element.
+
+        Returns
+        -------
+        int
+            The issue's unique identifier.
+
+        Raises
+        ------
+        ValueError
+            If the issue ID cannot be extracted.
+        """
         anchor = element.find("a", attrs={"name": True})
         if not anchor and element.parent:
             anchor = element.parent.find("a", attrs={"name": True}, recursive=False)
-        
+
         if anchor:
             return int(anchor["name"])
-        
+
         identifiant_label = element.find("label", string=re.compile("Identifiant", re.I))
         if identifiant_label:
             text = identifiant_label.next_sibling
@@ -132,23 +183,37 @@ class RevueNumeroParser(BaseParser[RevueNumero]):
                 match = re.search(r"(\d+)", text.get_text())
                 if match:
                     return int(match.group(1))
-        
+
         raise ValueError("Could not extract revue issue ID")
 
     def _extract_titre_numero(self, element: Tag) -> tuple[str, str | None]:
+        """Extract title and number from issue element.
+
+        Returns
+        -------
+        tuple[str, str | None]
+            Tuple of (title, number). Number may be None.
+        """
         # Format usually "#4804. Numéro 4 année 1948"
         titre_link = element.select_one("h3")
         if not titre_link:
             return "Sans titre", None
-            
+
         full_text = titre_link.get_text(strip=True)
         match = re.match(r"#?(\d+)\s*\.\s*(.*)", full_text)
         if match:
             return match.group(2).strip(), match.group(1).strip()
-        
+
         return full_text, None
 
     def _extract_infos_dict(self, element: Tag) -> dict[str, str]:
+        """Extract key-value pairs from the infos list.
+
+        Returns
+        -------
+        dict[str, str]
+            Dictionary of field names to values.
+        """
         infos = {}
         info_list = element.select("ul.infos li")
         for li in info_list:
@@ -160,30 +225,51 @@ class RevueNumeroParser(BaseParser[RevueNumero]):
         return infos
 
     def _extract_dates(self, raw_date: str | None) -> tuple[str | None, str | None]:
+        """Parse creation and modification dates from raw string.
+
+        Returns
+        -------
+        tuple[str | None, str | None]
+            Tuple of (created_date, modified_date).
+        """
         if not raw_date:
             return None, None
-        
+
         cree_le, modifie_le = raw_date, None
         if "(modifié le " in raw_date:
             parts = raw_date.split("(modifié le ")
             cree_le = parts[0].strip()
             modifie_le = parts[1].replace(")", "").strip()
-        
+
         return cree_le, modifie_le
 
     def _extract_couverture(self, element: Tag) -> str | None:
+        """Extract cover image URL from issue element.
+
+        Returns
+        -------
+        str or None
+            The cover image URL if found, None otherwise.
+        """
         # Cover is usually in revue-side or album-main's siblings
         parent = element.parent if element.name == "div" and "revue-main" in element.get("class", []) else element
         img_link = parent.select_one("div.couv a.browse-couvertures") or parent.select_one("div.couv a")
         if img_link and img_link.get("href"):
             return img_link.get("href")
-        
+
         img = parent.select_one("div.couv img")
         if img:
             return img.get("src")
         return None
 
     def _extract_images_supplementaires(self, element: Tag) -> list[str]:
+        """Extract additional image URLs from the verso section.
+
+        Returns
+        -------
+        list[str]
+            List of additional image URLs.
+        """
         images = []
         parent = element.parent if element.name == "div" and "revue-main" in element.get("class", []) else element
         verso = parent.select_one("div.revue-verso")

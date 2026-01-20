@@ -26,6 +26,16 @@ class SerieScraper(BaseScraper[ParsedSerieData]):
     async def get_by_id(self, id: int) -> Serie:
         """
         Fetch series by ID.
+
+        Parameters
+        ----------
+        id : int
+            The unique identifier of the series.
+
+        Returns
+        -------
+        Serie
+            The fetched and optionally persisted series.
         """
         url = f"{self.BASE_URL}/serie-{id}-BD-.html"
         return await self.get_by_url(url)
@@ -33,11 +43,16 @@ class SerieScraper(BaseScraper[ParsedSerieData]):
     async def get_by_url(self, url: str) -> Serie:
         """
         Scrape a series and its albums, including paginated albums.
-        
+
+        Parameters
+        ----------
+        url : str
+            The full URL to the series page.
+
         Returns
         -------
         Serie
-            The saved Serie entity.
+            The fetched and optionally persisted series with all albums.
         """
         logger.info(f"Scraping series from URL: {url}")
         
@@ -70,5 +85,15 @@ class SerieScraper(BaseScraper[ParsedSerieData]):
     def _has_more_albums(self, html: str) -> bool:
         """
         Check if the series has more than 50 albums (triggers pagination).
+
+        Parameters
+        ----------
+        html : str
+            The HTML content of the series page.
+
+        Returns
+        -------
+        bool
+            True if pagination is needed, False otherwise.
         """
         return "__10000.html" in html or "Voir tout" in html

@@ -52,6 +52,15 @@ class BedethequeSession:
     ) -> None:
         """
         Initialize the HTTP session.
+
+        Parameters
+        ----------
+        timeout : float, optional
+            Request timeout in seconds. Default is 30.0.
+        follow_redirects : bool, optional
+            Whether to follow HTTP redirects. Default is True.
+        extra_headers : dict[str, str], optional
+            Additional headers to include in requests.
         """
         headers = self.DEFAULT_HEADERS.copy()
         if extra_headers:
@@ -82,6 +91,7 @@ class BedethequeSession:
         await self.close()
 
     async def close(self) -> None:
+        """Close the HTTP client and release connections."""
         await self._client.aclose()
 
     async def get(
@@ -93,11 +103,25 @@ class BedethequeSession:
     ) -> httpx.Response:
         """
         Perform a GET request with rate limiting.
+
+        Parameters
+        ----------
+        path : str
+            The URL path to request.
+        params : dict[str, str], optional
+            Query parameters to include.
+        headers : dict[str, str], optional
+            Additional headers for this request.
+
+        Returns
+        -------
+        httpx.Response
+            The HTTP response object.
         """
         async with self._semaphore:
             # Simple rhythmic delay to spacing out requests
             await asyncio.sleep(self._delay)
-            
+
             logger.debug(f"GET {path}")
             return await self._client.get(path, params=params, headers=headers)
 
@@ -112,10 +136,28 @@ class BedethequeSession:
     ) -> httpx.Response:
         """
         Perform a POST request with rate limiting.
+
+        Parameters
+        ----------
+        path : str
+            The URL path to request.
+        data : dict, optional
+            Form data to send.
+        json : dict, optional
+            JSON data to send.
+        params : dict[str, str], optional
+            Query parameters to include.
+        headers : dict[str, str], optional
+            Additional headers for this request.
+
+        Returns
+        -------
+        httpx.Response
+            The HTTP response object.
         """
         async with self._semaphore:
             await asyncio.sleep(self._delay)
-            
+
             logger.debug(f"POST {path}")
             return await self._client.post(
                 path, data=data, json=json, params=params, headers=headers
@@ -124,15 +166,31 @@ class BedethequeSession:
     async def fetch_page(self, path: str) -> str:
         """
         Fetch a page and return its HTML content.
+
+        Parameters
+        ----------
+        path : str
+            The URL path to fetch.
+
+        Returns
+        -------
+        str
+            The HTML content of the page.
+
+        Raises
+        ------
+        httpx.HTTPStatusError
+            If the request fails or returns an error status.
         """
         response = await self.get(path)
         if response.status_code == 404:
             logger.warning(f"Page not found (404): {path}")
             raise httpx.HTTPStatusError("Not Found", request=response.request, response=response)
-        
+
         response.raise_for_status()
         return response.text
 
     @property
     def client(self) -> httpx.AsyncClient:
+        """Return the underlying httpx client."""
         return self._client

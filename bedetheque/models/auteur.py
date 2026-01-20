@@ -5,7 +5,28 @@ from bedetheque.db.database import Base
 
 class Auteur(Base):
     """
-    Model representing a comic book author.
+    SQLAlchemy model representing a comic book author.
+
+    Attributes
+    ----------
+    identifiant : int
+        Unique identifier for the author.
+    nom : str
+        Author's last name.
+    prenom : str, optional
+        Author's first name.
+    naissance : str, optional
+        Birth year or date.
+    nationalite : str, optional
+        Author's nationality.
+    deces : str, optional
+        Death year or date if applicable.
+    biographie : str, optional
+        Author's biography text.
+    photo : str, optional
+        URL to the author's photo.
+    url : str, optional
+        URL to the author's bedetheque page.
     """
     __tablename__ = "auteurs"
 

@@ -7,7 +7,20 @@ from bedetheque.db.database import Base
 
 class Revue(Base):
     """
-    Model representing a magazine (revue) from bedetheque.com.
+    SQLAlchemy model representing a magazine (revue) from bedetheque.com.
+
+    Attributes
+    ----------
+    titre : str
+        Magazine title.
+    editeur : str, optional
+        Publisher name.
+    periodicite : str, optional
+        Publication frequency.
+    url : str
+        Primary key, URL to the magazine page.
+    numeros : List[RevueNumero]
+        Relationship to magazine issues.
     """
     __tablename__ = "revues"
 
@@ -25,8 +38,18 @@ class Revue(Base):
 
 class RevueListItem(BaseModel):
     """
-    Model representing a revue item in a listing.
-    Keep as Pydantic for non-persistent listings.
+    Pydantic model representing a revue item in a listing.
+
+    Used for non-persistent data during scraping operations.
+
+    Attributes
+    ----------
+    titre : str
+        Magazine title.
+    url : str
+        URL to the magazine page.
+    nb_numeros : int
+        Number of issues.
     """
     titre: str
     url: str
@@ -35,7 +58,44 @@ class RevueListItem(BaseModel):
 
 class RevueNumero(Base):
     """
-    Model representing a single issue of a revue.
+    SQLAlchemy model representing a single issue of a magazine.
+
+    Attributes
+    ----------
+    identifiant : int
+        Unique identifier for the issue.
+    identifiant_revue : str
+        Foreign key to the parent magazine URL.
+    titre : str
+        Issue title.
+    numero : str, optional
+        Issue number.
+    parution : str, optional
+        Publication date.
+    editeur : str, optional
+        Publisher name.
+    periodicite : str, optional
+        Publication frequency.
+    nb_pages : int, optional
+        Number of pages.
+    reliure : str, optional
+        Binding type.
+    prix : str, optional
+        Price.
+    estimation : str, optional
+        Estimated value.
+    cree_le : str, optional
+        Creation date.
+    modifie_le : str, optional
+        Last modification date.
+    sommaire : str, optional
+        Table of contents.
+    couverture : str, optional
+        Cover image URL.
+    images_supplementaires : List[str]
+        Additional image URLs.
+    revue : Revue
+        Back-reference to the parent magazine.
     """
     __tablename__ = "revue_numeros"
 

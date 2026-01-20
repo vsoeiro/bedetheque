@@ -13,9 +13,16 @@ serie_tags = Table(
 
 class Tag(Base):
     """
-    Model representing a tag/genre for series.
-    
+    SQLAlchemy model representing a tag/genre for series.
+
     Tags are normalized to allow efficient querying across series.
+
+    Attributes
+    ----------
+    id : int
+        Unique identifier for the tag.
+    nome : str
+        The tag text/label.
     """
     __tablename__ = "tags"
 

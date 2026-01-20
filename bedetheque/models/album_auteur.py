@@ -5,11 +5,24 @@ from bedetheque.db.database import Base
 
 class AlbumAuteur(Base):
     """
-    Association between Album and Auteur with role.
-    
+    SQLAlchemy model for album-author association with role.
+
     Represents the many-to-many relationship between albums and authors,
     with a role column indicating the author's contribution type
-    (scenario, dessin, couleurs, lettrage).
+    (scenario, dessin, couleurs, lettrage, couverture).
+
+    Attributes
+    ----------
+    album_id : int
+        Foreign key to the album.
+    auteur_id : int
+        Foreign key to the author.
+    role : str
+        Role of the author (e.g., "scenario", "dessin", "couleurs").
+    album : Album
+        Relationship to the associated album.
+    auteur : Auteur
+        Relationship to the associated author.
     """
     __tablename__ = "album_auteurs"
 

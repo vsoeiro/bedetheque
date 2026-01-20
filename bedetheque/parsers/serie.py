@@ -11,10 +11,22 @@ from .base import BaseParser
 
 @dataclass
 class ParsedSerieData:
-    """Container for parsed serie data before database persistence."""
+    """
+    Container for parsed series data before database persistence.
+
+    Attributes
+    ----------
+    serie : Serie
+        The parsed series entity.
+    tag_names : List[str]
+        Raw tag strings to be converted to Tag objects.
+    albums : List[Tuple[Album, Dict[str, List[Auteur]], List[str], List[int]]]
+        List of tuples containing (album, authors_by_role, info_names, composant_ids).
+    """
+
     serie: Serie
-    tag_names: List[str]  # Raw tag strings to be converted to Tag objects
-    albums: List[Tuple[Album, Dict[str, List[Auteur]], List[str], List[int]]]  # (album, auteurs_by_role, info_names, composants_ids)
+    tag_names: List[str]
+    albums: List[Tuple[Album, Dict[str, List[Auteur]], List[str], List[int]]]
 
 
 class SerieParser(BaseParser[ParsedSerieData]):
@@ -90,6 +102,18 @@ class SerieParser(BaseParser[ParsedSerieData]):
         )
 
     def _extract_id(self, soup: BeautifulSoup) -> int:
+        """Extract series ID from page meta tags.
+
+        Returns
+        -------
+        int
+            The series unique identifier.
+
+        Raises
+        ------
+        ValueError
+            If the series ID cannot be extracted.
+        """
         og_url = soup.find("meta", property="og:url")
         if og_url and og_url.get("content"):
             match = re.search(r"serie-(\d+)-", og_url["content"])
@@ -105,6 +129,18 @@ class SerieParser(BaseParser[ParsedSerieData]):
         raise ValueError("Could not extract series ID from page")
 
     def _extract_titre(self, soup: BeautifulSoup) -> str:
+        """Extract series title from page.
+
+        Returns
+        -------
+        str
+            The series title.
+
+        Raises
+        ------
+        ValueError
+            If the title cannot be extracted.
+        """
         title = soup.find("title")
         if title:
             text = title.get_text()
@@ -122,6 +158,18 @@ class SerieParser(BaseParser[ParsedSerieData]):
         raise ValueError("Could not extract series title from page")
 
     def _extract_field(self, soup: BeautifulSoup, field_name: str) -> str | None:
+        """Extract a named field value from the page.
+
+        Parameters
+        ----------
+        field_name : str
+            The field label to search for (e.g., "Genre", "Origine").
+
+        Returns
+        -------
+        str or None
+            The field value if found, None otherwise.
+        """
         for li in soup.find_all("li"):
             text = li.get_text()
             if text.startswith(f"{field_name} :") or text.startswith(f"{field_name}:"):
@@ -136,15 +184,29 @@ class SerieParser(BaseParser[ParsedSerieData]):
         return None
 
     def _extract_statut(self, soup: BeautifulSoup) -> str | None:
+        """Extract series publication status.
+
+        Returns
+        -------
+        str or None
+            The publication status if found, None otherwise.
+        """
         text = soup.get_text()
         if "Série finie" in text:
             return "Série finie"
         if "En cours" in text:
             return "En cours"
-        
+
         return self._extract_field(soup, "Parution")
 
     def _extract_tags(self, soup: BeautifulSoup) -> List[str]:
+        """Extract tag names from series page links.
+
+        Returns
+        -------
+        List[str]
+            List of tag names found on the page.
+        """
         tags = []
         for link in soup.find_all("a"):
             href = link.get("href", "")
@@ -155,6 +217,13 @@ class SerieParser(BaseParser[ParsedSerieData]):
         return tags
 
     def _extract_resume(self, soup: BeautifulSoup) -> str | None:
+        """Extract series summary/synopsis.
+
+        Returns
+        -------
+        str or None
+            The series summary if found, None otherwise.
+        """
         og_desc = soup.find("meta", property="og:description")
         if og_desc and og_desc.get("content"):
             return og_desc["content"].strip()
@@ -166,6 +235,13 @@ class SerieParser(BaseParser[ParsedSerieData]):
         return None
 
     def _extract_couverture(self, soup: BeautifulSoup) -> str | None:
+        """Extract series cover image URL.
+
+        Returns
+        -------
+        str or None
+            The cover image URL if found, None otherwise.
+        """
         og_img = soup.find("meta", property="og:image")
         if og_img and og_img.get("content"):
             return og_img["content"]
@@ -177,6 +253,13 @@ class SerieParser(BaseParser[ParsedSerieData]):
         return None
 
     def _extract_url(self, soup: BeautifulSoup) -> str | None:
+        """Extract canonical URL for the series page.
+
+        Returns
+        -------
+        str or None
+            The canonical URL if found, None otherwise.
+        """
         canonical = soup.find("link", rel="canonical")
         if canonical and canonical.get("href"):
             return canonical["href"]

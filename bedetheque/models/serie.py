@@ -14,7 +14,54 @@ album_composants = Table(
 
 class Album(Base):
     """
-    Model representing a single comic book album.
+    SQLAlchemy model representing a single comic book album.
+
+    Attributes
+    ----------
+    identifiant : int
+        Unique identifier for the album.
+    identifiant_serie : int
+        Foreign key referencing the parent series.
+    titre : str
+        Album title.
+    numero : str, optional
+        Album number in the series (e.g., "1", "INT01", "HS1").
+    auteurs : List[AlbumAuteur]
+        Relationship to author associations with roles.
+    depot_legal : str, optional
+        Legal deposit date in MM/YYYY format.
+    achev_impr : str, optional
+        Print completion date.
+    estimation : str, optional
+        Estimated value.
+    editeur : str, optional
+        Publisher name.
+    format : str, optional
+        Album format description.
+    isbn : str, optional
+        ISBN number.
+    planches : int, optional
+        Number of pages/plates.
+    poids : str, optional
+        Weight of the album.
+    cycle : str, optional
+        Story cycle/arc name.
+    infos : List[Info]
+        Relationship to additional info tags.
+    info_edition : str, optional
+        Edition information.
+    cree_le : str, optional
+        Creation date.
+    modifie_le : str, optional
+        Last modification date.
+    collection : str, optional
+        Collection name.
+    couverture : str, optional
+        Cover image URL.
+    albums_composants : List[Album]
+        Self-referencing relationship for integral albums containing other albums.
+    serie : Serie
+        Back-reference to the parent series.
     """
     __tablename__ = "albums"
 
@@ -66,7 +113,32 @@ class Album(Base):
 
 class Serie(Base):
     """
-    Model representing a comic book series.
+    SQLAlchemy model representing a comic book series.
+
+    Attributes
+    ----------
+    identifiant : int
+        Unique identifier for the series.
+    titre : str
+        Series title.
+    genre : str, optional
+        Genre of the series.
+    origine : str, optional
+        Country of origin.
+    langue : str, optional
+        Language of the series.
+    statut : str, optional
+        Publication status (e.g., "En cours", "Série finie").
+    tags : List[Tag]
+        Relationship to associated tags.
+    resume : str, optional
+        Series synopsis/summary.
+    couverture : str, optional
+        Cover image URL.
+    url : str, optional
+        URL to the series' bedetheque page.
+    albums : List[Album]
+        Relationship to albums in this series.
     """
     __tablename__ = "series"
 

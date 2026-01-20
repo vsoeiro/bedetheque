@@ -21,7 +21,17 @@ class SerieRepository(BaseRepository[Serie]):
 
     async def get_by_id(self, id: int) -> Optional[Serie]:
         """
-        Get serie by ID, including its albums and tags.
+        Get series by ID, including its albums and tags.
+
+        Parameters
+        ----------
+        id : int
+            The unique identifier of the series.
+
+        Returns
+        -------
+        Optional[Serie]
+            The series if found with eager-loaded albums and tags, None otherwise.
         """
         stmt = (
             select(Serie)
@@ -33,7 +43,12 @@ class SerieRepository(BaseRepository[Serie]):
 
     async def get_all(self) -> List[Serie]:
         """
-        Get all series.
+        Get all series ordered by title.
+
+        Returns
+        -------
+        List[Serie]
+            List of all series ordered alphabetically by title.
         """
         result = await self._session.execute(select(Serie).order_by(Serie.titre))
         return list(result.scalars().all())

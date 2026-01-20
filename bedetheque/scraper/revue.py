@@ -30,6 +30,16 @@ class RevueScraper(BaseScraper[Revue]):
     async def list_by_letter(self, letter: str) -> List[RevueListItem]:
         """
         Fetch all revues starting with a specific letter.
+
+        Parameters
+        ----------
+        letter : str
+            The letter to filter revues by (A-Z).
+
+        Returns
+        -------
+        List[RevueListItem]
+            List of revue items matching the letter.
         """
         letter = letter.upper()
         url = f"https://www.bedetheque.com/liste_revues_{letter}.html"
@@ -39,8 +49,17 @@ class RevueScraper(BaseScraper[Revue]):
     async def scrape(self, url: str) -> Revue:
         """
         Scrape a revue and all its issues.
+
+        Parameters
+        ----------
+        url : str
+            The full URL to the revue page.
+
+        Returns
+        -------
+        Revue
+            The fetched revue with all issues.
         """
-        logger.info(f"Scraping revue: {url}")
         
         # 1. Scrape first page
         html = await self._session.fetch_page(url)
@@ -94,6 +113,18 @@ class RevueScraper(BaseScraper[Revue]):
     def _extract_numeros_from_soup(self, soup: BeautifulSoup, revue_slug: str) -> list[RevueNumero]:
         """
         Extract all issue blocks from a parsed HTML page.
+
+        Parameters
+        ----------
+        soup : BeautifulSoup
+            The parsed HTML page.
+        revue_slug : str
+            The revue URL slug for association.
+
+        Returns
+        -------
+        list[RevueNumero]
+            List of parsed revue issues.
         """
         numeros = []
         elements = soup.select("div.revue-main")
