@@ -14,7 +14,7 @@ class ParsedSerieData:
     """Container for parsed serie data before database persistence."""
     serie: Serie
     tag_names: List[str]  # Raw tag strings to be converted to Tag objects
-    albums: List[Tuple[Album, Dict[str, List[Auteur]]]]  # (album, auteurs_by_role)
+    albums: List[Tuple[Album, Dict[str, List[Auteur]], List[str], List[int]]]  # (album, auteurs_by_role, info_names, composants_ids)
 
 
 class SerieParser(BaseParser[ParsedSerieData]):
@@ -65,8 +65,8 @@ class SerieParser(BaseParser[ParsedSerieData]):
             album_elements = album_list_ul.find_all("li", recursive=False)
             for el in album_elements:
                 try:
-                    album, auteurs_by_role = album_parser.parse_element(el, identifiant)
-                    albums_data.append((album, auteurs_by_role))
+                    album, auteurs_by_role, info_names, composants_ids = album_parser.parse_element(el, identifiant)
+                    albums_data.append((album, auteurs_by_role, info_names, composants_ids))
                 except Exception:
                     continue
 
