@@ -1,8 +1,17 @@
 from typing import List, Optional
 from pydantic import BaseModel
-from sqlalchemy import String, Integer, Text, ForeignKey, JSON
+from sqlalchemy import String, Integer, Text, ForeignKey, Table, Column
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from bedetheque.db.database import Base
+
+
+# Associative table for RevueIssue additional images
+revue_issue_images = Table(
+    "revue_issue_images",
+    Base.metadata,
+    Column("revue_issue_id", Integer, ForeignKey("revue_issues.identifiant"), primary_key=True),
+    Column("image_url", String, primary_key=True)
+)
 
 
 class Revue(Base):
@@ -11,6 +20,8 @@ class Revue(Base):
 
     Attributes
     ----------
+    id : str
+        Primary key, extracted from URL as slug (e.g., 'revue-En-Direct-du-Baxter').
     titre : str
         Magazine title.
     editeur : str, optional
@@ -18,22 +29,23 @@ class Revue(Base):
     periodicite : str, optional
         Publication frequency.
     url : str
-        Primary key, URL to the magazine page.
-    numeros : List[RevueNumero]
+        URL to the magazine page.
+    issues : List[RevueIssue]
         Relationship to magazine issues.
     """
     __tablename__ = "revues"
 
+    id: Mapped[str] = mapped_column(String, primary_key=True)
     titre: Mapped[str] = mapped_column(String, nullable=False)
     editeur: Mapped[str | None] = mapped_column(String, nullable=True)
     periodicite: Mapped[str | None] = mapped_column(String, nullable=True)
-    url: Mapped[str] = mapped_column(String, primary_key=True)
+    url: Mapped[str] = mapped_column(String, unique=True, nullable=False)
 
     # Relationship to issues
-    numeros: Mapped[List["RevueNumero"]] = relationship(back_populates="revue", cascade="all, delete-orphan")
+    issues: Mapped[List["RevueIssue"]] = relationship(back_populates="revue", cascade="all, delete-orphan")
 
     def __repr__(self) -> str:
-        return f"<Revue(titre={self.titre}, url={self.url})>"
+        return f"<Revue(id={self.id}, titre={self.titre})>"
 
 
 class RevueListItem(BaseModel):
@@ -48,15 +60,15 @@ class RevueListItem(BaseModel):
         Magazine title.
     url : str
         URL to the magazine page.
-    nb_numeros : int
+    nb_issues : int
         Number of issues.
     """
     titre: str
     url: str
-    nb_numeros: int
+    nb_issues: int
 
 
-class RevueNumero(Base):
+class RevueIssue(Base):
     """
     SQLAlchemy model representing a single issue of a magazine.
 
@@ -64,8 +76,8 @@ class RevueNumero(Base):
     ----------
     identifiant : int
         Unique identifier for the issue.
-    identifiant_revue : str
-        Foreign key to the parent magazine URL.
+    revue_id : str
+        Foreign key to the parent magazine ID (slug).
     titre : str
         Issue title.
     numero : str, optional
@@ -86,21 +98,17 @@ class RevueNumero(Base):
         Estimated value.
     cree_le : str, optional
         Creation date.
-    modifie_le : str, optional
-        Last modification date.
     sommaire : str, optional
         Table of contents.
     couverture : str, optional
         Cover image URL.
-    images_supplementaires : List[str]
-        Additional image URLs.
     revue : Revue
         Back-reference to the parent magazine.
     """
-    __tablename__ = "revue_numeros"
+    __tablename__ = "revue_issues"
 
     identifiant: Mapped[int] = mapped_column(Integer, primary_key=True)
-    identifiant_revue: Mapped[str] = mapped_column(ForeignKey("revues.url"))
+    revue_id: Mapped[str] = mapped_column(ForeignKey("revues.id"))
     
     titre: Mapped[str] = mapped_column(String, nullable=False)
     numero: Mapped[str | None] = mapped_column(String, nullable=True)
@@ -114,14 +122,12 @@ class RevueNumero(Base):
     estimation: Mapped[str | None] = mapped_column(String, nullable=True)
     
     cree_le: Mapped[str | None] = mapped_column(String, nullable=True)
-    modifie_le: Mapped[str | None] = mapped_column(String, nullable=True)
     
     sommaire: Mapped[str | None] = mapped_column(Text, nullable=True)
     couverture: Mapped[str | None] = mapped_column(String, nullable=True)
-    images_supplementaires: Mapped[List[str]] = mapped_column(JSON, default=list)
 
     # Relationship back to revue
-    revue: Mapped["Revue"] = relationship(back_populates="numeros")
+    revue: Mapped["Revue"] = relationship(back_populates="issues")
 
     def __repr__(self) -> str:
-        return f"<RevueNumero(id={self.identifiant}, titre={self.titre})>"
+        return f"<RevueIssue(id={self.identifiant}, titre={self.titre})>"
