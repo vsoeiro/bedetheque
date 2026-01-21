@@ -49,13 +49,13 @@ async def discover_series(session: BedethequeSession, db: Database):
         for letter in letters:
             logger.info(f"Listing series for letter: {letter}")
             try:
-                url = f"https://www.bedetheque.com/liste_series_{letter}.html"
+                url = f"https://www.bedetheque.com/bandes_dessinees_{letter}.html"
                 html = await session.fetch_page(url)
                 soup = BeautifulSoup(html, "lxml")
                 
                 # Extract series links from the index page
                 # Based on observation of Bedetheque index pages
-                links = soup.select("ul.lista-series li a")
+                links = soup.select("ul.nav-liste li a")
                 for link in links:
                     href = link.get("href")
                     if href:
@@ -81,11 +81,11 @@ async def discover_auteurs(session: BedethequeSession, db: Database):
         for letter in letters:
             logger.info(f"Listing auteurs for letter: {letter}")
             try:
-                url = f"https://www.bedetheque.com/liste_auteurs_{letter}.html"
+                url = f"https://www.bedetheque.com/liste_auteurs_BD_{letter}.html"
                 html = await session.fetch_page(url)
                 soup = BeautifulSoup(html, "lxml")
                 
-                links = soup.select("ul.liste-auteurs li a")
+                links = soup.select("ul.nav-liste li a")
                 for link in links:
                     href = link.get("href")
                     if href:
