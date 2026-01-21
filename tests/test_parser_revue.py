@@ -189,6 +189,21 @@ class TestRevueIssueParser:
         assert numero == "HS7"
         assert titre == "1978 - 1997, une aventure en bandes dessinées"
 
+    def test_extract_numero_supplement(self):
+        """Test extraction of supplement issues like 2007supp."""
+        html = '''
+        <div class="revue-main">
+            <h3>#2007supp. 34e Festival d'Angoulême, Grands desseins</h3>
+        </div>
+        '''
+        soup = BeautifulSoup(html, "lxml")
+        element = soup.select_one("div.revue-main")
+        
+        titre, numero = self.parser._extract_titre_numero(element)
+        
+        assert numero == "2007supp"
+        assert titre == "34e Festival d'Angoulême, Grands desseins"
+
 
 class TestRevueListParser:
     """Tests for RevueListParser."""
