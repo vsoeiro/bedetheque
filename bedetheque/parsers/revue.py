@@ -189,18 +189,26 @@ class RevueIssueParser(BaseParser[RevueIssue]):
     def _extract_titre_numero(self, element: Tag) -> tuple[str, str | None]:
         """Extract title and number from issue element.
 
+        Handles various formats:
+        - #4804. Numéro 4 année 1948
+        - #19/20.(A SUIVRE) - combined issues  
+        - #HS4.Architectures De Bandes Dessinées - hors-série
+        - #HS7.1978 - 1997, une aventure... - HS with year
+
         Returns
         -------
         tuple[str, str | None]
             Tuple of (title, number). Number may be None.
         """
-        # Format usually "#4804. Numéro 4 année 1948"
         titre_link = element.select_one("h3")
         if not titre_link:
             return "Sans titre", None
 
         full_text = titre_link.get_text(strip=True)
-        match = re.match(r"#?(\d+)\s*\.\s*(.*)", full_text)
+        
+        # Match: #<numero>.<titre>
+        # Numero can be: digits, digits/digits (19/20), HS+digits (HS4)
+        match = re.match(r"#?((?:HS)?\d+(?:/\d+)?)\s*\.\s*(.*)", full_text, re.I)
         if match:
             return match.group(2).strip(), match.group(1).strip()
 

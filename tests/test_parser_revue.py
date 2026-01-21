@@ -144,6 +144,51 @@ class TestRevueIssueParser:
         assert issue.editeur == "Test Editeur"
         assert issue.nb_pages == 48
 
+    def test_extract_numero_combined(self):
+        """Test extraction of combined issue numbers like 19/20."""
+        html = '''
+        <div class="revue-main">
+            <h3>#19/20.(A SUIVRE)</h3>
+        </div>
+        '''
+        soup = BeautifulSoup(html, "lxml")
+        element = soup.select_one("div.revue-main")
+        
+        titre, numero = self.parser._extract_titre_numero(element)
+        
+        assert numero == "19/20"
+        assert titre == "(A SUIVRE)"
+
+    def test_extract_numero_hors_serie(self):
+        """Test extraction of hors-série issues like HS4."""
+        html = '''
+        <div class="revue-main">
+            <h3>#HS4.Architectures De Bandes Dessinées</h3>
+        </div>
+        '''
+        soup = BeautifulSoup(html, "lxml")
+        element = soup.select_one("div.revue-main")
+        
+        titre, numero = self.parser._extract_titre_numero(element)
+        
+        assert numero == "HS4"
+        assert titre == "Architectures De Bandes Dessinées"
+
+    def test_extract_numero_hs_with_year(self):
+        """Test extraction of HS issues with years in title."""
+        html = '''
+        <div class="revue-main">
+            <h3>#HS7.1978 - 1997, une aventure en bandes dessinées</h3>
+        </div>
+        '''
+        soup = BeautifulSoup(html, "lxml")
+        element = soup.select_one("div.revue-main")
+        
+        titre, numero = self.parser._extract_titre_numero(element)
+        
+        assert numero == "HS7"
+        assert titre == "1978 - 1997, une aventure en bandes dessinées"
+
 
 class TestRevueListParser:
     """Tests for RevueListParser."""
