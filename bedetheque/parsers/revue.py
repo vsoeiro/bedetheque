@@ -1,7 +1,7 @@
 import re
 from typing import List
 from bs4 import BeautifulSoup, Tag
-from bedetheque.models.revue import Revue, RevueNumero, RevueListItem
+from bedetheque.models.revue import Revue, RevueIssue, RevueListItem
 from .base import BaseParser
 
 
@@ -93,53 +93,55 @@ class RevueListParser(BaseParser[List[RevueListItem]]):
                 text = parent.get_text() if parent else link.get_text()
                 
                 match = re.search(r"(\d+) num.ros?", text, re.I)
-                nb_numeros = int(match.group(1)) if match else 0
+                nb_issues = int(match.group(1)) if match else 0
                 
                 revues.append(RevueListItem(
                     titre=link.get_text(strip=True),
                     url=href if href.startswith("http") else f"https://www.bedetheque.com{href}",
-                    nb_numeros=nb_numeros
+                    nb_issues=nb_issues
                 ))
         
         return revues
 
 
-class RevueNumeroParser(BaseParser[RevueNumero]):
+class RevueIssueParser(BaseParser[RevueIssue]):
     """
     Parser for individual revue issues.
     """
 
-    def parse(self, html: str) -> RevueNumero:
+    def parse(self, html: str) -> RevueIssue:
         soup = BeautifulSoup(html, "lxml")
         element = soup.select_one("div.revue-main") or soup.body
         return self.parse_element(element, "")
 
-    def parse_element(self, element: Tag, identifiant_revue: str) -> RevueNumero:
+    def parse_element(self, element: Tag, revue_id: str) -> RevueIssue:
         """Parse a BeautifulSoup Tag representing a revue issue.
 
         Parameters
         ----------
         element : Tag
-            The BeautifulSoup Tag of the issue.
-        identifiant_revue : str
-            The URL of the parent revue.
+            The BeautifulSoup Tag of the issue (div.revue-main).
+        revue_id : str
+            The ID (slug) of the parent revue.
 
         Returns
         -------
-        RevueNumero
+        RevueIssue
             The parsed revue issue entity.
         """
         identifiant = self._extract_id(element)
         titre, numero = self._extract_titre_numero(element)
         infos = self._extract_infos_dict(element)
         
-        # Extract dates
+        # Extract creation date
         cree_le = infos.get("Créée le") or infos.get("Créé le")
-        modifie_le = infos.get("Modifiée le") or infos.get("Modifié le")
+        
+        # Extract sommaire - may be "Non précisé" or actual content
+        sommaire = self._extract_sommaire(element)
 
-        return RevueNumero(
+        return RevueIssue(
             identifiant=identifiant,
-            identifiant_revue=identifiant_revue,
+            revue_id=revue_id,
             titre=titre,
             numero=numero,
             parution=infos.get("Parution"),
@@ -150,10 +152,8 @@ class RevueNumeroParser(BaseParser[RevueNumero]):
             prix=infos.get("Prix"),
             estimation=infos.get("Estimation"),
             cree_le=cree_le,
-            modifie_le=modifie_le,
-            sommaire=infos.get("Sommaire"),
-            couverture=self._extract_couverture(element),
-            images_supplementaires=self._extract_images_supplementaires(element)
+            sommaire=sommaire,
+            couverture=self._extract_couverture(element)
         )
 
     def _extract_id(self, element: Tag) -> int:
@@ -224,6 +224,37 @@ class RevueNumeroParser(BaseParser[RevueNumero]):
                 infos[key] = value
         return infos
 
+    def _extract_sommaire(self, element: Tag) -> str | None:
+        """Extract sommaire (table of contents) from issue element.
+
+        The sommaire appears in the 'div.autres' section with an 'em' label.
+        It may contain 'Non précisé' or actual content text.
+
+        Parameters
+        ----------
+        element : Tag
+            The BeautifulSoup Tag of the issue (div.revue-main).
+
+        Returns
+        -------
+        str or None
+            The sommaire text if found (including 'Non précisé'), None otherwise.
+        """
+        # Sommaire is in div.autres > p > em (label) + text
+        autres = element.select_one("div.autres")
+        if autres:
+            # Find paragraph containing sommaire
+            for p in autres.find_all("p"):
+                em = p.find("em")
+                if em:
+                    label_text = em.get_text(strip=True)
+                    if "Sommaire" in label_text:
+                        full_text = p.get_text(strip=True)
+                        sommaire = full_text.replace(label_text, "").strip()
+                        return sommaire if sommaire else None
+        
+        return None
+
     def _extract_dates(self, raw_date: str | None) -> tuple[str | None, str | None]:
         """Parse creation and modification dates from raw string.
 
@@ -265,18 +296,34 @@ class RevueNumeroParser(BaseParser[RevueNumero]):
     def _extract_images_supplementaires(self, element: Tag) -> list[str]:
         """Extract additional image URLs from the verso section.
 
+        The verso section (div.revue-verso) appears as a previous sibling
+        of the revue-main element, containing links to additional images
+        like back covers (browse-versos) and sample pages (browse-planches).
+
+        Parameters
+        ----------
+        element : Tag
+            The BeautifulSoup Tag of the issue (div.revue-main).
+
         Returns
         -------
         list[str]
             List of additional image URLs.
         """
         images = []
-        parent = element.parent if element.name == "div" and "revue-main" in element.get("class", []) else element
-        verso = parent.select_one("div.revue-verso")
-        if verso:
-            links = verso.select("a")
-            for link in links:
-                href = link.get("href")
-                if href:
-                    images.append(href)
+        
+        # revue-verso is a previous sibling of revue-main
+        # Look backwards through siblings to find it
+        for sibling in element.previous_siblings:
+            if hasattr(sibling, 'get') and sibling.get('class'):
+                classes = sibling.get('class', [])
+                if 'revue-verso' in classes:
+                    links = sibling.select("a")
+                    for link in links:
+                        href = link.get("href")
+                        if href:
+                            images.append(href)
+                    break
+        
         return images
+
