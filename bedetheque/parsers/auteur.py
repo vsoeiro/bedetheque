@@ -34,23 +34,15 @@ class AuteurParser(BaseParser[Auteur]):
         """
         soup = BeautifulSoup(html, "lxml")
 
-        # Extract ID from canonical URL
         url = extract_canonical_url(soup)
         if url:
             identifiant = extract_id_from_url(url, "auteur")
         else:
             raise ValueError("Could not extract author ID from page")
 
-        # Extract name from title or header
         nom, prenom = self._extract_name(soup)
-
-        # Extract biography
         biographie = self._extract_biographie(soup)
-
-        # Extract birth year and nationality
         naissance, nationalite = self._extract_birth_info(soup)
-
-        # Extract photo URL
         photo = self._extract_photo(soup)
 
         return Auteur(

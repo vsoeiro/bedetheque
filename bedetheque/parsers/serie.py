@@ -57,14 +57,12 @@ class SerieParser(BaseParser[ParsedSerieData]):
         """
         soup = BeautifulSoup(html, "lxml")
 
-        # Extract canonical URL and ID
         url = extract_canonical_url(soup)
         if url:
             identifiant = extract_id_from_url(url, "serie")
         else:
             raise ValueError("Could not extract series ID from page")
 
-        # Extract other fields
         titre = self._extract_titre(soup)
         genre = self._extract_field(soup, "Genre")
         origine = self._extract_field(soup, "Origine")
@@ -74,7 +72,6 @@ class SerieParser(BaseParser[ParsedSerieData]):
         resume = self._extract_resume(soup)
         couverture = self._extract_couverture(soup)
 
-        # Parse albums with their authors
         from .album import AlbumParser
         album_parser = AlbumParser()
         albums_data = []
@@ -89,7 +86,6 @@ class SerieParser(BaseParser[ParsedSerieData]):
                 except Exception:
                     continue
 
-        # Create Serie without albums (will be added via relationship after save)
         serie = Serie(
             identifiant=identifiant,
             titre=titre,
@@ -107,8 +103,6 @@ class SerieParser(BaseParser[ParsedSerieData]):
             tag_names=tag_names,
             albums=albums_data,
         )
-
-
 
     def _extract_titre(self, soup: BeautifulSoup) -> str:
         """Extract series title from page.

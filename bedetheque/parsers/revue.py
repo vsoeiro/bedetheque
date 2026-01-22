@@ -207,8 +207,6 @@ class RevueIssueParser(BaseParser[RevueIssue]):
 
         return full_text, None
 
-
-
     def _extract_sommaire(self, element: Tag) -> str | None:
         """Extract sommaire (table of contents) from issue element.
 
@@ -239,8 +237,6 @@ class RevueIssueParser(BaseParser[RevueIssue]):
                         return sommaire if sommaire else None
         
         return None
-
-
 
     def _extract_couverture(self, element: Tag) -> str | None:
         """Extract cover image URL from issue element.

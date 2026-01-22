@@ -54,8 +54,6 @@ class AlbumParser(BaseParser[Album]):
         
         infos = extract_labeled_fields(element)
         
-        # Extract authors by role (to be saved separately via AlbumAuteur)
-        # Handle multiple authors per role with consecutive <li> elements
         auteurs_by_role = {
             "scenario": self._extract_authors(element, "Scénario") or [],
             "dessin": self._extract_authors(element, "Dessin") or [],
@@ -64,23 +62,14 @@ class AlbumParser(BaseParser[Album]):
             "couverture": self._extract_authors(element, "Couverture") or [],
         }
 
-        # Extract dates using shared utility
         cree_le_raw = infos.get("Créé le")
         cree_le, modifie_le = parse_dates(cree_le_raw)
 
-        # Extract infos from icons (Edition originale, Cette fiche est complète, etc.)
         info_strings = self._extract_info_strings(element)
-        
-        # Extract cycle
         cycle = self._extract_cycle(infos)
-        
-        # Clean depot_legal - extract only MM/YYYY
         depot_legal = self._clean_depot_legal(infos.get("Dépot légal"))
-        
-        # Extract component album IDs (for integral albums)
         composants_ids = self._extract_composants_ids(element)
 
-        # Create SQLAlchemy Album (without author fields and infos - those are relationships)
         album = Album(
             identifiant=identifiant,
             identifiant_serie=identifiant_serie,
@@ -144,7 +133,6 @@ class AlbumParser(BaseParser[Album]):
             titre_link = element.select_one("h3")
 
         full_text = titre_link.get_text(strip=True)
-        # Issue 1: Added HS pattern for Hors-Série albums
         match = re.match(r"(INT\d*|HS\d*|\d+)\s*\.\s*(.*)", full_text, re.S)
         if match:
             numero = match.group(1).strip()
@@ -154,25 +142,36 @@ class AlbumParser(BaseParser[Album]):
         cleaned_text = re.sub(r"\s+", " ", full_text).strip()
         return cleaned_text, None
 
-
-
     def _clean_depot_legal(self, raw: str | None) -> str | None:
-        """
-        Clean depot_legal to extract only MM/YYYY.
-        
-        Issue 2: Handles format like "10/2017 (Parution le 04/10/2017)"
+        """Clean depot_legal to extract only MM/YYYY format.
+
+        Parameters
+        ----------
+        raw : str or None
+            Raw depot legal string.
+
+        Returns
+        -------
+        str or None
+            Cleaned MM/YYYY format or original if pattern not found.
         """
         if not raw:
             return None
-        # Extract only MM/YYYY part
         match = re.match(r"(\d{2}/\d{4})", raw)
         return match.group(1) if match else raw
 
     def _extract_cycle(self, infos: dict[str, str]) -> str | None:
-        """
-        Extract cycle information from infos dict.
-        
-        Issue 3: Handles "Cycle : 1" format.
+        """Extract cycle information from infos dictionary.
+
+        Parameters
+        ----------
+        infos : dict[str, str]
+            Dictionary of extracted field values.
+
+        Returns
+        -------
+        str or None
+            The cycle value if found.
         """
         cycle_raw = infos.get("Cycle")
         if cycle_raw:
@@ -194,27 +193,24 @@ class AlbumParser(BaseParser[Album]):
         return False
 
     def _extract_info_strings(self, element: Tag) -> List[str]:
-        """
-        Extract info strings from icons and EO status.
-        
-        Issue 8: Extracts icon title attributes instead of text values.
-        Returns list of strings like ["Cette fiche est complète", "Edition originale"].
+        """Extract info strings from icons and EO status.
+
+        Returns
+        -------
+        List[str]
+            List of info strings like "Edition originale", "Cette fiche est complète".
         """
         info_strings = []
-        
-        # Check EO status first
+
         if self._extract_eo(element):
             info_strings.append("Edition originale")
-        
-        # Find icons with title attributes - look for both <i> and <span> with icons
+
         for icon in element.select("i[title], span[title]"):
             title = icon.get("title", "").strip()
             if title and title not in info_strings:
-                # Skip "Edition originale" if we already added it from EO check
                 if title != "Edition originale" or "Edition originale" not in info_strings:
                     info_strings.append(title)
-        
-        # Also check for specific icon classes that have informational meaning
+
         if element.select_one(".icon-check, .icon-complete"):
             complete_msg = "Cette fiche est complète"
             if complete_msg not in info_strings:
