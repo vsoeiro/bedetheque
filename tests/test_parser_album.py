@@ -7,7 +7,7 @@ Tests the parsing of album blocks from bedetheque.com HTML.
 import pytest
 from bs4 import BeautifulSoup
 from bedetheque.parsers.album import AlbumParser
-from bedetheque.models.serie import Album
+from bedetheque.schemas import AlbumSchema
 from tests.fixtures import (
     ALBUM_ELEMENT_HTML,
     ALBUM_HS_HTML,
@@ -37,109 +37,99 @@ class TestAlbumParser:
         ID, title, number, and cover image.
         """
         element = self._get_element(ALBUM_ELEMENT_HTML)
-        album, authors, info_strings, composant_ids = parser.parse_element(element, 39)
+        result = parser.parse_element(element, 39)
 
-        assert isinstance(album, Album)
-        assert album.identifiant == 100
-        assert album.titre == "Planète Dakoï"
-        assert album.numero == "1"
-        assert album.identifiant_serie == 39
+        assert isinstance(result, AlbumSchema)
+        assert result.identifiant == 100
+        assert result.titre == "Planète Dakoï"
+        assert result.numero == "1"
+        assert result.identifiant_serie == 39
 
     def test_extract_id(self, parser):
         """Test album ID extraction from element id attribute."""
         element = self._get_element(ALBUM_ELEMENT_HTML)
-        album, _, _, _ = parser.parse_element(element, 1)
-        assert album.identifiant == 100
+        result = parser.parse_element(element, 1)
+        assert result.identifiant == 100
 
     def test_extract_titre_numero(self, parser):
         """Test title and number extraction."""
         element = self._get_element(ALBUM_ELEMENT_HTML)
-        album, _, _, _ = parser.parse_element(element, 1)
-        assert album.titre == "Planète Dakoï"
-        assert album.numero == "1"
+        result = parser.parse_element(element, 1)
+        assert result.titre == "Planète Dakoï"
+        assert result.numero == "1"
 
     def test_extract_hs_numero(self, parser):
         """Test Hors-Série (HS) number extraction."""
         element = self._get_element(ALBUM_HS_HTML)
-        album, _, _, _ = parser.parse_element(element, 1)
-        assert album.numero == "HS1"
+        result = parser.parse_element(element, 1)
+        assert result.numero == "HS1"
 
     def test_extract_integral_numero(self, parser):
         """Test integral album number extraction (INT format)."""
         element = self._get_element(ALBUM_INTEGRAL_HTML)
-        album, _, _, _ = parser.parse_element(element, 1)
-        assert album.numero == "INT01"
+        result = parser.parse_element(element, 1)
+        assert result.numero == "INT01"
 
     def test_extract_depot_legal(self, parser):
         """Test depot legal date extraction and MM/YYYY cleanup."""
         element = self._get_element(ALBUM_ELEMENT_HTML)
-        album, _, _, _ = parser.parse_element(element, 1)
-        assert album.depot_legal == "05/1997"
+        result = parser.parse_element(element, 1)
+        assert result.depot_legal == "05/1997"
 
     def test_extract_depot_legal_with_parution(self, parser):
         """Test depot legal cleanup when format includes parution date."""
         element = self._get_element(ALBUM_HS_HTML)
-        album, _, _, _ = parser.parse_element(element, 1)
-        # Should extract only 10/2017, not the full string
-        assert "10/2017" in str(album.depot_legal)
+        result = parser.parse_element(element, 1)
+        assert "10/2017" in str(result.depot_legal)
 
     def test_extract_authors_single(self, parser):
         """Test single author extraction per role."""
         element = self._get_element(ALBUM_ELEMENT_HTML)
-        _, authors, _, _ = parser.parse_element(element, 1)
-
-        assert "Scénario" in authors or "scenario" in str(authors).lower()
+        result = parser.parse_element(element, 1)
+        assert "scenario" in result.auteurs_by_role
 
     def test_extract_authors_multiple(self, parser):
         """Test multiple authors extraction for same role."""
         element = self._get_element(ALBUM_MULTIPLE_AUTHORS_HTML)
-        _, authors, _, _ = parser.parse_element(element, 1)
-
-        # Should have extracted multiple scenario authors
-        assert isinstance(authors, dict)
+        result = parser.parse_element(element, 1)
+        assert isinstance(result.auteurs_by_role, dict)
 
     def test_extract_cycle(self, parser):
         """Test cycle number extraction."""
         element = self._get_element(ALBUM_INTEGRAL_HTML)
-        album, _, _, _ = parser.parse_element(element, 1)
-        assert album.cycle == "1"
+        result = parser.parse_element(element, 1)
+        assert result.cycle == "1"
 
     def test_extract_composants_ids(self, parser):
         """Test component album IDs extraction for integral albums."""
         element = self._get_element(ALBUM_INTEGRAL_HTML)
-        _, _, _, composant_ids = parser.parse_element(element, 1)
+        result = parser.parse_element(element, 1)
 
-        assert isinstance(composant_ids, list)
-        assert 959 in composant_ids
-        assert 960 in composant_ids
+        assert isinstance(result.composants_ids, list)
+        assert 959 in result.composants_ids
+        assert 960 in result.composants_ids
 
     def test_extract_info_strings(self, parser):
         """Test info strings extraction from icons."""
         element = self._get_element(ALBUM_ELEMENT_HTML)
-        _, _, info_strings, _ = parser.parse_element(element, 1)
-
-        assert isinstance(info_strings, list)
-        # Should contain info from icons like "Cette fiche est complète"
+        result = parser.parse_element(element, 1)
+        assert isinstance(result.info_strings, list)
 
     def test_extract_eo_status(self, parser):
         """Test Edition Originale detection."""
         element = self._get_element(ALBUM_ELEMENT_HTML)
-        album, _, info_strings, _ = parser.parse_element(element, 1)
-        
-        # EO should be detected from the icons and added to info_strings
-        assert "Edition originale" in info_strings
+        result = parser.parse_element(element, 1)
+        assert "Edition originale" in result.info_strings
 
     def test_extract_couverture(self, parser):
         """Test cover image URL extraction."""
         element = self._get_element(ALBUM_ELEMENT_HTML)
-        album, _, _, _ = parser.parse_element(element, 1)
-        assert album.couverture is not None
-        assert "Kookaburra01.jpg" in album.couverture
+        result = parser.parse_element(element, 1)
+        assert result.couverture is not None
+        assert "Kookaburra01.jpg" in result.couverture
 
     def test_extract_dates(self, parser):
         """Test creation and modification date extraction."""
         element = self._get_element(ALBUM_ELEMENT_HTML)
-        album, _, _, _ = parser.parse_element(element, 1)
-        
-        # Check that dates are extracted
-        assert album.cree_le is not None or album.modifie_le is not None
+        result = parser.parse_element(element, 1)
+        assert result.cree_le is not None or result.modifie_le is not None

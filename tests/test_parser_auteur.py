@@ -6,7 +6,7 @@ Tests the parsing of author pages from bedetheque.com HTML.
 
 import pytest
 from bedetheque.parsers.auteur import AuteurParser
-from bedetheque.models import Auteur
+from bedetheque.schemas import AuteurSchema
 from tests.fixtures import (
     AUTEUR_HTML_MINIMAL,
     AUTEUR_HTML_NO_FIRST_NAME,
@@ -31,7 +31,7 @@ class TestAuteurParser:
         """
         result = parser.parse(AUTEUR_HTML_MINIMAL)
 
-        assert isinstance(result, Auteur)
+        assert isinstance(result, AuteurSchema)
         assert result.identifiant == 69
         assert result.nom == "Goscinny"
         assert result.prenom == "René"
@@ -53,7 +53,6 @@ class TestAuteurParser:
         result = parser.parse(AUTEUR_HTML_NO_FIRST_NAME)
         assert result.identifiant == 123
         assert result.nom == "Jodorowsky"
-        # First name may be None or extracted differently
 
     def test_extract_biographie(self, parser):
         """Test biography text extraction from page."""

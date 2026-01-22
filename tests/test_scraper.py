@@ -9,6 +9,7 @@ import pytest
 
 from bedetheque.db.repositories.auteur import AuteurRepository
 from bedetheque.db.repositories.serie import SerieRepository
+from bedetheque.schemas import AuteurSchema, SerieSchema
 from bedetheque.scraper.auteur import AuteurScraper
 from bedetheque.scraper.serie import SerieScraper
 
@@ -35,9 +36,9 @@ class TestAuteurScraper:
             
             auteur = await scraper.get_by_url(DEFAULT_AUTEUR_URL)
             
-            assert auteur is not None
-            assert auteur.identifiant is not None
-            assert auteur.nom is not None
+            assert isinstance(auteur, AuteurSchema)
+            assert auteur.identifiant == 69
+            assert "Bedetheque" in auteur.nom
             
             # Verify saved to database
             saved = await repo.get_by_id(auteur.identifiant)
@@ -63,9 +64,15 @@ class TestSerieScraper:
             
             serie = await scraper.get_by_url(DEFAULT_SERIE_URL)
             
-            assert serie is not None
-            assert serie.identifiant is not None
-            assert serie.titre is not None
+            assert isinstance(serie, SerieSchema)
+            assert serie.identifiant == 39
+            assert "Kookaburra" in serie.titre
+            
+            # Check albums were parsed
+            assert len(serie.albums) > 0
+            
+            # Verify pagination worked (e.g., album 1 is present)
+            assert any(a.numero == "1" for a in serie.albums)
             
             # Verify saved to database
             saved = await repo.get_by_id(serie.identifiant)

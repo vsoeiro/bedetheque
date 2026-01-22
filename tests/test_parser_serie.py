@@ -5,8 +5,8 @@ Tests the parsing of series pages from bedetheque.com HTML.
 """
 
 import pytest
-from bedetheque.parsers.serie import SerieParser, ParsedSerieData
-from bedetheque.models.serie import Serie
+from bedetheque.parsers.serie import SerieParser
+from bedetheque.schemas import SerieSchema
 from tests.fixtures import (
     SERIE_HTML_MINIMAL,
     SERIE_HTML_WITH_ALBUMS,
@@ -30,35 +30,34 @@ class TestSerieParser:
         """
         result = parser.parse(SERIE_HTML_MINIMAL)
 
-        assert isinstance(result, ParsedSerieData)
-        assert isinstance(result.serie, Serie)
-        assert result.serie.identifiant == 1
-        assert result.serie.titre == "Astérix"
+        assert isinstance(result, SerieSchema)
+        assert result.identifiant == 1
+        assert result.titre == "Astérix"
 
     def test_extract_id_from_og_url(self, parser):
         """Test that series ID is correctly extracted from og:url meta tag."""
         result = parser.parse(SERIE_HTML_MINIMAL)
-        assert result.serie.identifiant == 1
+        assert result.identifiant == 1
 
     def test_extract_titre(self, parser):
         """Test series title extraction from h1 element."""
         result = parser.parse(SERIE_HTML_MINIMAL)
-        assert result.serie.titre == "Astérix"
+        assert result.titre == "Astérix"
 
     def test_extract_genre(self, parser):
         """Test genre field extraction from info list."""
         result = parser.parse(SERIE_HTML_MINIMAL)
-        assert result.serie.genre == "Humour"
+        assert result.genre == "Humour"
 
     def test_extract_origine(self, parser):
         """Test origine field extraction from info list."""
         result = parser.parse(SERIE_HTML_MINIMAL)
-        assert result.serie.origine == "Europe"
+        assert result.origine == "Europe"
 
     def test_extract_statut(self, parser):
         """Test publication status extraction."""
         result = parser.parse(SERIE_HTML_MINIMAL)
-        assert result.serie.statut == "Série finie"
+        assert result.statut == "Série finie"
 
     def test_extract_tags(self, parser):
         """Test tag names extraction from page links."""
@@ -70,26 +69,25 @@ class TestSerieParser:
     def test_extract_resume(self, parser):
         """Test series summary/synopsis extraction."""
         result = parser.parse(SERIE_HTML_MINIMAL)
-        assert result.serie.resume is not None
-        assert "Gaulois" in result.serie.resume
+        assert result.resume is not None
+        assert "Gaulois" in result.resume
 
     def test_extract_couverture(self, parser):
         """Test cover image URL extraction."""
         result = parser.parse(SERIE_HTML_MINIMAL)
-        assert result.serie.couverture is not None
-        assert "Asterix" in result.serie.couverture
+        assert result.couverture is not None
+        assert "Asterix" in result.couverture
 
     def test_extract_url(self, parser):
         """Test canonical URL extraction."""
         result = parser.parse(SERIE_HTML_MINIMAL)
-        assert result.serie.url == "https://www.bedetheque.com/serie-1-BD-Asterix.html"
+        assert result.url == "https://www.bedetheque.com/serie-1-BD-Asterix.html"
 
     def test_parse_with_albums(self, parser):
         """Test parsing series page that includes album blocks."""
         result = parser.parse(SERIE_HTML_WITH_ALBUMS)
-        
-        assert isinstance(result, ParsedSerieData)
-        assert result.serie.identifiant == 39
-        assert result.serie.titre == "Kookaburra"
-        # Albums are parsed and included
+
+        assert isinstance(result, SerieSchema)
+        assert result.identifiant == 39
+        assert result.titre == "Kookaburra"
         assert isinstance(result.albums, list)

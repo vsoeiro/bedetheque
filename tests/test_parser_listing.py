@@ -6,7 +6,7 @@ Tests the parsing of listing pages from bedetheque.com HTML.
 
 import pytest
 from bedetheque.parsers.listing import SerieListParser, AuteurListParser
-from bedetheque.models import SerieListItem, AuteurListItem
+from bedetheque.schemas import SerieListItem, AuteurListItem
 from tests.fixtures import (
     SERIE_LISTING_HTML,
     AUTEUR_LISTING_HTML,
