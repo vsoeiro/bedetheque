@@ -15,3 +15,8 @@ wheels/
 .env
 .env.local
 .env.*
+
+# Testing
+.coverage
+.pytest_cache/
+htmlcov/
