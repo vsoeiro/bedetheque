@@ -1,3 +1,6 @@
+"""
+SQLAlchemy model for Info entity.
+"""
 from sqlalchemy import String, Integer, Column, Table, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column
 from bedetheque.db.database import Base
@@ -6,8 +9,8 @@ from bedetheque.db.database import Base
 album_infos = Table(
     "album_infos",
     Base.metadata,
-    Column("album_id", Integer, ForeignKey("albums.identifiant"), primary_key=True),
-    Column("info_id", Integer, ForeignKey("infos.id"), primary_key=True),
+    Column("album_identifiant", Integer, ForeignKey("albums.identifiant"), primary_key=True),
+    Column("info_identifiant", Integer, ForeignKey("infos.identifiant"), primary_key=True),
 )
 
 
@@ -20,15 +23,15 @@ class Info(Base):
 
     Attributes
     ----------
-    id : int
+    identifiant : int
         Unique identifier for the info.
-    nome : str
+    nom : str
         The info text/label.
     """
     __tablename__ = "infos"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    nome: Mapped[str] = mapped_column(String, unique=True, nullable=False)
+    identifiant: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    nom: Mapped[str] = mapped_column(String, unique=True, nullable=False)
 
     def __repr__(self) -> str:
-        return f"<Info(id={self.id}, nome={self.nome})>"
+        return f"<Info(id={self.identifiant}, nom={self.nom})>"

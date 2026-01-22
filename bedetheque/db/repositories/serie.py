@@ -77,14 +77,14 @@ class SerieRepository(BaseRepository[Serie]):
         # 2. Handle tags using direct SQL (avoid lazy loading)
         # Delete existing tag associations
         await self._session.execute(
-            delete(serie_tags).where(serie_tags.c.serie_id == serie_id)
+            delete(serie_tags).where(serie_tags.c.serie_identifiant == serie_id)
         )
         
         # Add new tag associations
         for tag_name in parsed_data.tag_names:
             tag = await self._get_or_create_tag(tag_name)
             await self._session.execute(
-                insert(serie_tags).values(serie_id=serie_id, tag_id=tag.id)
+                insert(serie_tags).values(serie_identifiant=serie_id, tag_identifiant=tag.identifiant)
             )
         
         # 3. Save albums with their authors, infos, and composants
@@ -121,13 +121,13 @@ class SerieRepository(BaseRepository[Serie]):
             
             # Handle info associations
             await self._session.execute(
-                delete(album_infos).where(album_infos.c.album_id == album_id)
+                delete(album_infos).where(album_infos.c.album_identifiant == album_id)
             )
             
             for info_name in info_names:
                 info = await self._get_or_create_info(info_name)
                 await self._session.execute(
-                    insert(album_infos).values(album_id=album_id, info_id=info.id)
+                    insert(album_infos).values(album_identifiant=album_id, info_identifiant=info.identifiant)
                 )
             
             # Store composants for second pass (after all albums are saved)
@@ -155,12 +155,12 @@ class SerieRepository(BaseRepository[Serie]):
 
     async def _get_or_create_tag(self, tag_name: str) -> Tag:
         """Get existing tag or create new one."""
-        stmt = select(Tag).where(Tag.nome == tag_name)
+        stmt = select(Tag).where(Tag.nom == tag_name)
         result = await self._session.execute(stmt)
         tag = result.scalar_one_or_none()
         
         if not tag:
-            tag = Tag(nome=tag_name)
+            tag = Tag(nom=tag_name)
             self._session.add(tag)
             await self._session.flush()
         
@@ -168,12 +168,12 @@ class SerieRepository(BaseRepository[Serie]):
 
     async def _get_or_create_info(self, info_name: str) -> Info:
         """Get existing info or create new one."""
-        stmt = select(Info).where(Info.nome == info_name)
+        stmt = select(Info).where(Info.nom == info_name)
         result = await self._session.execute(stmt)
         info = result.scalar_one_or_none()
         
         if not info:
-            info = Info(nome=info_name)
+            info = Info(nom=info_name)
             self._session.add(info)
             await self._session.flush()
         

@@ -1,13 +1,16 @@
+"""
+SQLAlchemy model for Tag entity.
+"""
 from sqlalchemy import String, Integer, Column, Table, ForeignKey
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column
 from bedetheque.db.database import Base
 
 # Association table for Serie-Tag many-to-many relationship
 serie_tags = Table(
     "serie_tags",
     Base.metadata,
-    Column("serie_id", Integer, ForeignKey("series.identifiant"), primary_key=True),
-    Column("tag_id", Integer, ForeignKey("tags.id"), primary_key=True),
+    Column("serie_identifiant", Integer, ForeignKey("series.identifiant"), primary_key=True),
+    Column("tag_identifiant", Integer, ForeignKey("tags.identifiant"), primary_key=True),
 )
 
 
@@ -19,15 +22,15 @@ class Tag(Base):
 
     Attributes
     ----------
-    id : int
+    identifiant : int
         Unique identifier for the tag.
-    nome : str
+    nom : str
         The tag text/label.
     """
     __tablename__ = "tags"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    nome: Mapped[str] = mapped_column(String, unique=True, nullable=False)
+    identifiant: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    nom: Mapped[str] = mapped_column(String, unique=True, nullable=False)
 
     def __repr__(self) -> str:
-        return f"<Tag(id={self.id}, nome={self.nome})>"
+        return f"<Tag(id={self.identifiant}, nom={self.nom})>"
