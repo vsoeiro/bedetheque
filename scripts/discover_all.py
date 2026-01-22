@@ -60,7 +60,7 @@ async def discover_revues(session: BedethequeSession, db: Database):
     for letter in letters:
         logger.info(f"Fetching revues for letter: {letter}")
         try:
-            items = await scraper.list_by_letter(letter)
+            items = await scraper.get_by_letter(letter)
             
             if items:
                 jobs = [{
