@@ -35,10 +35,12 @@ TABLES_TO_DROP = [
     "revue_issues",         # New name
     "revues",
     "album_infos",
+    "album_composants",
     "album_auteurs",
     "albums",
     "serie_tags",
     "tags",
+    "infos",
     "series",
     "auteurs",
     "scraping_jobs",
