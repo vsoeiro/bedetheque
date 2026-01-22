@@ -48,26 +48,6 @@ class Revue(Base):
         return f"<Revue(id={self.id}, titre={self.titre})>"
 
 
-class RevueListItem(BaseModel):
-    """
-    Pydantic model representing a revue item in a listing.
-
-    Used for non-persistent data during scraping operations.
-
-    Attributes
-    ----------
-    titre : str
-        Magazine title.
-    url : str
-        URL to the magazine page.
-    nb_issues : int
-        Number of issues.
-    """
-    titre: str
-    url: str
-    nb_issues: int
-
-
 class RevueIssue(Base):
     """
     SQLAlchemy model representing a single issue of a magazine.

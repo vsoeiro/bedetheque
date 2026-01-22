@@ -9,8 +9,7 @@ from .auteur import Auteur
 from .album_auteur import AlbumAuteur
 from .tag import Tag
 from .album_info import Info
-from .listing import SerieListItem, AuteurListItem
-from .revue import Revue, RevueIssue, RevueListItem
+from .revue import Revue, RevueIssue
 from .jobs import ScrapingJob, JobStatus, EntityType
 
 __all__ = [
@@ -26,8 +25,4 @@ __all__ = [
     "ScrapingJob",
     "JobStatus",
     "EntityType",
-    # Pydantic DTOs
-    "SerieListItem",
-    "AuteurListItem",
-    "RevueListItem",
 ]
