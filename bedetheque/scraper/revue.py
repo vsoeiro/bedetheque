@@ -67,14 +67,15 @@ class RevueScraper(BaseScraper[RevueSchema], SupportsGetByLetter[RevueListItem])
         # 1. Scrape first page
         html = await self._session.fetch_page(url)
         revue = self._parser.parse(html)
-        revue.url = url
         
         # 2. Extract revue ID from URL or page content
         soup = BeautifulSoup(html, "lxml")
         revue_id = self._extract_revue_id(url, soup)
-        revue.id = revue_id
         
-        # 3. Extract issues from first page
+        # 3. Update revue with URL and ID (frozen model, use model_copy)
+        revue = revue.model_copy(update={"url": url, "id": revue_id})
+        
+        # 4. Extract issues from first page
         issues, all_images_map = self._extract_issues_from_soup(soup, revue_id)
         
         # 4. Handle pagination
@@ -109,9 +110,9 @@ class RevueScraper(BaseScraper[RevueSchema], SupportsGetByLetter[RevueListItem])
             from bedetheque.models.revue import Revue, RevueIssue
             revue_orm = Revue(
                 id=revue_id,
-                titre=schema.titre,
-                editeur=schema.editeur,
-                periodicite=schema.periodicite,
+                titre=revue.titre,
+                editeur=revue.editeur,
+                periodicite=revue.periodicite,
                 url=url
             )
             
@@ -177,9 +178,9 @@ class RevueScraper(BaseScraper[RevueSchema], SupportsGetByLetter[RevueListItem])
                     except Exception as e:
                         logger.error(f"Error saving images for issue {issue_schema.identifiant}: {e}")
             
-        return schema
+        return revue
 
-    def _extract_issues_from_soup(self, soup: BeautifulSoup, revue_id: str) -> tuple[list[RevueIssue], dict[int, list[str]]]:
+    def _extract_issues_from_soup(self, soup: BeautifulSoup, revue_id: str) -> tuple[list[RevueIssueSchema], dict[int, list[str]]]:
         """
         Extract all issue blocks from a parsed HTML page.
 
@@ -192,7 +193,7 @@ class RevueScraper(BaseScraper[RevueSchema], SupportsGetByLetter[RevueListItem])
 
         Returns
         -------
-        tuple[list[RevueIssue], dict[int, list[str]]]
+        tuple[list[RevueIssueSchema], dict[int, list[str]]]
             Tuple of (list of parsed issues, dict mapping issue ID to image URLs).
         """
         issues = []
