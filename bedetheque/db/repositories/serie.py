@@ -7,7 +7,8 @@ from bedetheque.models.auteur import Auteur
 from bedetheque.models.tag import Tag, serie_tags
 from bedetheque.models.album_auteur import AlbumAuteur
 from bedetheque.models.album_info import Info, album_infos
-from bedetheque.models.dto import ParsedSerieData
+from bedetheque.models.album_info import Info, album_infos
+from bedetheque.schemas import SerieSchema
 from .base import BaseRepository
 
 
@@ -53,101 +54,128 @@ class SerieRepository(BaseRepository[Serie]):
         result = await self._session.execute(select(Serie).order_by(Serie.titre))
         return list(result.scalars().all())
 
-    async def save_with_albums(self, parsed_data: ParsedSerieData) -> Serie:
+    async def save_with_albums(self, schema: SerieSchema) -> Serie:
         """
         Save a serie with all its related data (tags, albums, authors, infos).
         
         Parameters
         ----------
-        parsed_data : ParsedSerieData
-            The parsed data containing serie, tag names, and albums with authors and infos.
+        schema : SerieSchema
+            The Pydantic schema containing serie data, albums, and authors.
             
         Returns
         -------
         Serie
-            The saved serie entity.
+            The saved serie entity (ORM model).
         """
-        serie = parsed_data.serie
+        # 1. Convert Schema to ORM Model for Serie
+        serie = Serie(
+            identifiant=schema.identifiant,
+            titre=schema.titre,
+            genre=schema.genre,
+            origine=schema.origine,
+            langue=schema.langue,
+            statut=schema.statut,
+            resume=schema.resume,
+            couverture=schema.couverture,
+            url=schema.url
+        )
         
-        # 1. Save the serie first
         merged_serie = await self._session.merge(serie)
         await self._session.flush()
         serie_id = merged_serie.identifiant
         
-        # 2. Handle tags using direct SQL (avoid lazy loading)
-        # Delete existing tag associations
+        # 2. Handle tags
         await self._session.execute(
             delete(serie_tags).where(serie_tags.c.serie_identifiant == serie_id)
         )
         
-        # Add new tag associations
-        for tag_name in parsed_data.tag_names:
+        for tag_name in schema.tag_names:
             tag = await self._get_or_create_tag(tag_name)
             await self._session.execute(
                 insert(serie_tags).values(serie_identifiant=serie_id, tag_identifiant=tag.identifiant)
             )
         
-        # 3. Save albums with their authors, infos, and composants
-        # First pass: save all albums
-        album_composants_to_save = []  # Store (integral_id, composant_ids) for second pass
-        for album, auteurs_by_role, info_names, composants_ids in parsed_data.albums:
-            # Ensure album has correct serie ID
-            album.identifiant_serie = serie_id
+        # 3. Save albums
+        album_composants_to_save = []
+        
+        for album_schema in schema.albums:
+            # Convert AlbumSchema to Album ORM
+            album = Album(
+                identifiant=album_schema.identifiant,
+                identifiant_serie=serie_id,
+                titre=album_schema.titre,
+                numero=album_schema.numero,
+                depot_legal=album_schema.depot_legal,
+                achev_impr=album_schema.achev_impr,
+                estimation=album_schema.estimation,
+                editeur=album_schema.editeur,
+                format=album_schema.format,
+                isbn=album_schema.isbn,
+                planches=album_schema.planches,
+                poids=album_schema.poids,
+                cycle=album_schema.cycle,
+                info_edition=album_schema.info_edition,
+                cree_le=album_schema.cree_le,
+                modifie_le=album_schema.modifie_le,
+                collection=album_schema.collection,
+                couverture=album_schema.couverture
+            )
             
-            # Merge album
             merged_album = await self._session.merge(album)
             await self._session.flush()
             album_id = merged_album.identifiant
             
-            # Clear existing author associations for this album
+            # Clear existing authors
             await self._session.execute(
                 delete(AlbumAuteur).where(AlbumAuteur.album_id == album_id)
             )
             
-            # Add new author associations
-            for role, auteurs in auteurs_by_role.items():
-                for auteur in auteurs:
-                    # Merge auteur to ensure it exists
-                    await self._session.merge(auteur)
+            # Handle authors
+            for role, author_schemas in album_schema.auteurs_by_role.items():
+                for author_schema in author_schemas:
+                    author = Auteur(
+                        identifiant=author_schema.identifiant,
+                        nom=author_schema.nom,
+                        prenom=author_schema.prenom,
+                        url=author_schema.url,
+                        # naive conversion, ideally handle birth info/bio if available or merge strictly
+                    )
+                    
+                    await self._session.merge(author)
                     await self._session.flush()
                     
-                    # Create association
-                    assoc = AlbumAuteur(
+                    self._session.add(AlbumAuteur(
                         album_id=album_id,
-                        auteur_id=auteur.identifiant,
+                        auteur_id=author.identifiant,
                         role=role
-                    )
-                    self._session.add(assoc)
+                    ))
             
-            # Handle info associations
+            # Handle infos
             await self._session.execute(
                 delete(album_infos).where(album_infos.c.album_identifiant == album_id)
             )
             
-            for info_name in info_names:
+            for info_name in album_schema.info_strings:
                 info = await self._get_or_create_info(info_name)
                 await self._session.execute(
                     insert(album_infos).values(album_identifiant=album_id, info_identifiant=info.identifiant)
                 )
             
-            # Store composants for second pass (after all albums are saved)
-            if composants_ids:
-                album_composants_to_save.append((album_id, composants_ids))
+            if album_schema.composants_ids:
+                album_composants_to_save.append((album_id, album_schema.composants_ids))
         
-        # Second pass: save album_composants associations after all albums exist
+        # 4. Handle album composants
         for integral_id, composant_ids in album_composants_to_save:
-            # Clear existing composants
             await self._session.execute(
                 delete(album_composants).where(album_composants.c.integral_id == integral_id)
             )
-            # Add new composants
             for composant_id in composant_ids:
                 try:
                     await self._session.execute(
                         insert(album_composants).values(integral_id=integral_id, album_id=composant_id)
                     )
                 except Exception:
-                    # Skip if component album doesn't exist
                     pass
         
         await self._session.commit()

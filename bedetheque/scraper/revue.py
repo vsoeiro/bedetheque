@@ -7,7 +7,7 @@ from bs4 import BeautifulSoup
 
 from typing import List
 from bedetheque.http import BedethequeSession
-from bedetheque.models.revue import Revue, RevueIssue, RevueListItem
+from bedetheque.schemas import RevueSchema, RevueIssueSchema, RevueListItem
 from bedetheque.parsers.revue import RevueParser, RevueIssueParser, RevueListParser
 from bedetheque.db.repositories.revue import RevueRepository, RevueIssueRepository
 from .base import BaseScraper, SupportsGetByLetter
@@ -15,7 +15,7 @@ from .base import BaseScraper, SupportsGetByLetter
 logger = logging.getLogger(__name__)
 
 
-class RevueScraper(BaseScraper[Revue], SupportsGetByLetter[RevueListItem]):
+class RevueScraper(BaseScraper[RevueSchema], SupportsGetByLetter[RevueListItem]):
     """
     Scraper for Bedetheque revues.
     
@@ -49,7 +49,7 @@ class RevueScraper(BaseScraper[Revue], SupportsGetByLetter[RevueListItem]):
         html = await self._session.fetch_page(url)
         return self.list_parser.parse(html)
 
-    async def scrape(self, url: str) -> Revue:
+    async def scrape(self, url: str) -> RevueSchema:
         """
         Scrape a revue and all its issues.
 
@@ -60,8 +60,8 @@ class RevueScraper(BaseScraper[Revue], SupportsGetByLetter[RevueListItem]):
 
         Returns
         -------
-        Revue
-            The fetched revue with all issues.
+        RevueSchema
+            The fetched revue data with all issues.
         """
         
         # 1. Scrape first page
@@ -106,8 +106,37 @@ class RevueScraper(BaseScraper[Revue], SupportsGetByLetter[RevueListItem]):
 
         # 5. Save to repository if provided
         if self._repo:
-            revue.issues = issues
-            await self._repo.save(revue)
+            from bedetheque.models.revue import Revue, RevueIssue
+            revue_orm = Revue(
+                id=revue_id,
+                titre=schema.titre,
+                editeur=schema.editeur,
+                periodicite=schema.periodicite,
+                url=url
+            )
+            
+            issues_orm = []
+            for issue_schema in issues:
+                issue_orm = RevueIssue(
+                    identifiant=issue_schema.identifiant,
+                    revue_id=revue_id,
+                    titre=issue_schema.titre,
+                    numero=issue_schema.numero,
+                    parution=issue_schema.parution,
+                    editeur=issue_schema.editeur,
+                    periodicite=issue_schema.periodicite,
+                    nb_pages=issue_schema.nb_pages,
+                    reliure=issue_schema.reliure,
+                    prix=issue_schema.prix,
+                    estimation=issue_schema.estimation,
+                    cree_le=issue_schema.cree_le,
+                    sommaire=issue_schema.sommaire,
+                    couverture=issue_schema.couverture
+                )
+                issues_orm.append(issue_orm)
+            
+            revue_orm.issues = issues_orm
+            await self._repo.save(revue_orm)
             
             # Save supplementary images
             if all_images_map:
@@ -123,15 +152,32 @@ class RevueScraper(BaseScraper[Revue], SupportsGetByLetter[RevueListItem]):
                         logger.error(f"Error saving images for issue {issue_id}: {e}")
         elif self._issue_repo:
             # Fallback if only issue_repo is provided
-            for issue in issues:
-                await self._issue_repo.save(issue)
-                if issue.identifiant in all_images_map:
+            from bedetheque.models.revue import RevueIssue
+            for issue_schema in issues:
+                issue_orm = RevueIssue(
+                    identifiant=issue_schema.identifiant,
+                    revue_id=revue_id,
+                    titre=issue_schema.titre,
+                    numero=issue_schema.numero,
+                    parution=issue_schema.parution,
+                    editeur=issue_schema.editeur,
+                    periodicite=issue_schema.periodicite,
+                    nb_pages=issue_schema.nb_pages,
+                    reliure=issue_schema.reliure,
+                    prix=issue_schema.prix,
+                    estimation=issue_schema.estimation,
+                    cree_le=issue_schema.cree_le,
+                    sommaire=issue_schema.sommaire,
+                    couverture=issue_schema.couverture
+                )
+                await self._issue_repo.save(issue_orm)
+                if issue_schema.identifiant in all_images_map:
                     try:
-                        await self._issue_repo.save_images(issue.identifiant, all_images_map[issue.identifiant])
+                        await self._issue_repo.save_images(issue_schema.identifiant, all_images_map[issue_schema.identifiant])
                     except Exception as e:
-                        logger.error(f"Error saving images for issue {issue.identifiant}: {e}")
+                        logger.error(f"Error saving images for issue {issue_schema.identifiant}: {e}")
             
-        return revue
+        return schema
 
     def _extract_issues_from_soup(self, soup: BeautifulSoup, revue_id: str) -> tuple[list[RevueIssue], dict[int, list[str]]]:
         """

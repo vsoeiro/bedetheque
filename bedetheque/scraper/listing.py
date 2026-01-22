@@ -2,9 +2,10 @@
 Listing scrapers for bedetheque series and author lists.
 """
 from typing import List
-
 from bedetheque.http import BedethequeSession
-from bedetheque.models import SerieListItem, AuteurListItem
+from bedetheque.models.revue import Revue, RevueIssue
+from bedetheque.schemas import RevueListItem, SerieListItem, AuteurListItem
+from bedetheque.parsers.revue import RevueParser, RevueIssueParser, RevueListParser
 from bedetheque.parsers.listing import SerieListParser, AuteurListParser
 
 from .base import BaseScraper, SupportsGetByLetter
