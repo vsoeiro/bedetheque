@@ -1,3 +1,6 @@
+"""
+Scraper for Bedetheque revues and issues.
+"""
 import logging
 import re
 from bs4 import BeautifulSoup
@@ -7,14 +10,17 @@ from bedetheque.http import BedethequeSession
 from bedetheque.models.revue import Revue, RevueIssue, RevueListItem
 from bedetheque.parsers.revue import RevueParser, RevueIssueParser, RevueListParser
 from bedetheque.db.repositories.revue import RevueRepository, RevueIssueRepository
-from .base import BaseScraper
+from .base import BaseScraper, SupportsGetByLetter
 
 logger = logging.getLogger(__name__)
 
 
-class RevueScraper(BaseScraper[Revue]):
+class RevueScraper(BaseScraper[Revue], SupportsGetByLetter[RevueListItem]):
     """
     Scraper for Bedetheque revues.
+    
+    Implements SupportsGetByLetter to list revues alphabetically.
+    Use scrape(url) to get full revue details with issues.
     """
 
     def __init__(self, session: BedethequeSession, repo: RevueRepository | None = None, issue_repo: RevueIssueRepository | None = None):
@@ -24,11 +30,7 @@ class RevueScraper(BaseScraper[Revue]):
         self.issue_parser = RevueIssueParser()
         self.list_parser = RevueListParser()
 
-    async def get_by_id(self, id: int) -> Revue:
-        """Fetch revue by its ID (not supported for revues)."""
-        raise NotImplementedError("Revue scraper does not support get_by_id, use scrape(url) or get_by_url(url)")
-
-    async def list_by_letter(self, letter: str) -> List[RevueListItem]:
+    async def get_by_letter(self, letter: str) -> List[RevueListItem]:
         """
         Fetch all revues starting with a specific letter.
 
@@ -43,7 +45,7 @@ class RevueScraper(BaseScraper[Revue]):
             List of revue items matching the letter.
         """
         letter = letter.upper()
-        url = f"https://www.bedetheque.com/liste_revues_{letter}.html"
+        url = f"{self.BASE_URL}/liste_revues_{letter}.html"
         html = await self._session.fetch_page(url)
         return self.list_parser.parse(html)
 

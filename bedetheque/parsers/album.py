@@ -4,6 +4,8 @@ from typing import Dict, List, Tuple
 
 from bedetheque.models.serie import Album
 from bedetheque.models.auteur import Auteur
+from bedetheque.utils import extract_labeled_fields, parse_dates
+
 from .base import BaseParser
 
 
@@ -50,7 +52,7 @@ class AlbumParser(BaseParser[Album]):
         identifiant = self._extract_id(element)
         titre, numero = self._extract_titre_numero(element)
         
-        infos = self._extract_infos_dict(element)
+        infos = extract_labeled_fields(element)
         
         # Extract authors by role (to be saved separately via AlbumAuteur)
         # Handle multiple authors per role with consecutive <li> elements
@@ -62,9 +64,9 @@ class AlbumParser(BaseParser[Album]):
             "couverture": self._extract_authors(element, "Couverture") or [],
         }
 
-        # Extract dates
+        # Extract dates using shared utility
         cree_le_raw = infos.get("Créé le")
-        cree_le, modifie_le = self._extract_dates(cree_le_raw)
+        cree_le, modifie_le = parse_dates(cree_le_raw)
 
         # Extract infos from icons (Edition originale, Cette fiche est complète, etc.)
         info_strings = self._extract_info_strings(element)
@@ -152,20 +154,7 @@ class AlbumParser(BaseParser[Album]):
         cleaned_text = re.sub(r"\s+", " ", full_text).strip()
         return cleaned_text, None
 
-    def _extract_dates(self, raw_date: str | None) -> tuple[str | None, str | None]:
-        """Extract cree_le and modifie_le dates, removing time from modifie_le."""
-        if not raw_date:
-            return None, None
-        
-        cree_le, modifie_le = raw_date, None
-        if "(modifié le " in raw_date:
-            parts = raw_date.split("(modifié le ")
-            cree_le = parts[0].strip()
-            modifie_le_raw = parts[1].replace(")", "").strip()
-            # Issue 6: Remove time portion (e.g., "03/12/2021 20:50" -> "03/12/2021")
-            modifie_le = modifie_le_raw.split(" ")[0]
-        
-        return cree_le, modifie_le
+
 
     def _clean_depot_legal(self, raw: str | None) -> str | None:
         """
@@ -233,25 +222,7 @@ class AlbumParser(BaseParser[Album]):
         
         return info_strings
 
-    def _extract_infos_dict(self, element: Tag) -> dict[str, str]:
-        """Extract key-value pairs from the infos list.
 
-        Returns
-        -------
-        dict[str, str]
-            Dictionary of field names to values.
-        """
-        infos = {}
-        info_list = element.select("ul.infos li")
-        for li in info_list:
-            label = li.find("label")
-            if label:
-                key = label.get_text(strip=True).replace(" :", "").replace(":", "")
-                # Get text content excluding the label
-                value = li.get_text(strip=True).replace(label.get_text(strip=True), "").strip()
-                if key and value:
-                    infos[key] = value
-        return infos
 
     def _extract_authors(self, element: Tag, role: str) -> List[Auteur]:
         """

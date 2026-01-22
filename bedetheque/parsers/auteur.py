@@ -1,7 +1,11 @@
+"""
+Parser for author pages on bedetheque.com.
+"""
 import re
 from bs4 import BeautifulSoup
 
 from bedetheque.models import Auteur
+from bedetheque.utils import extract_id_from_url, extract_canonical_url
 
 from .base import BaseParser
 
@@ -30,8 +34,12 @@ class AuteurParser(BaseParser[Auteur]):
         """
         soup = BeautifulSoup(html, "lxml")
 
-        # Extract ID from URL in page
-        identifiant = self._extract_id(soup)
+        # Extract ID from canonical URL
+        url = extract_canonical_url(soup)
+        if url:
+            identifiant = extract_id_from_url(url, "auteur")
+        else:
+            raise ValueError("Could not extract author ID from page")
 
         # Extract name from title or header
         nom, prenom = self._extract_name(soup)
@@ -45,9 +53,6 @@ class AuteurParser(BaseParser[Auteur]):
         # Extract photo URL
         photo = self._extract_photo(soup)
 
-        # Extract page URL
-        url = self._extract_url(soup)
-
         return Auteur(
             identifiant=identifiant,
             nom=nom,
@@ -58,34 +63,6 @@ class AuteurParser(BaseParser[Auteur]):
             photo=photo,
             url=url,
         )
-
-    def _extract_id(self, soup: BeautifulSoup) -> int:
-        """Extract author ID from page meta tags.
-
-        Returns
-        -------
-        int
-            The author's unique identifier.
-
-        Raises
-        ------
-        ValueError
-            If the author ID cannot be extracted from the page.
-        """
-        # Try to find ID from canonical URL or og:url
-        og_url = soup.find("meta", property="og:url")
-        if og_url and og_url.get("content"):
-            match = re.search(r"auteur-(\d+)-", og_url["content"])
-            if match:
-                return int(match.group(1))
-
-        canonical = soup.find("link", rel="canonical")
-        if canonical and canonical.get("href"):
-            match = re.search(r"auteur-(\d+)-", canonical["href"])
-            if match:
-                return int(match.group(1))
-
-        raise ValueError("Could not extract author ID from page")
 
     def _extract_name(self, soup: BeautifulSoup) -> tuple[str, str | None]:
         """Extract author name from page title or header.
@@ -150,8 +127,6 @@ class AuteurParser(BaseParser[Auteur]):
         tuple[str | None, str | None]
             Tuple of (birth_year, nationality). Either or both may be None.
         """
-        # Look for birth info in biography or dedicated field
-        # Format usually: "né en 1972 à Paris"
         bio = self._extract_biographie(soup) or ""
 
         naissance = None
@@ -177,26 +152,7 @@ class AuteurParser(BaseParser[Auteur]):
         str or None
             The photo URL if found, None otherwise.
         """
-        # Look for author photo
         photo = soup.select_one(".auteur-photo img, .photo-auteur img, img[alt*='photo']")
         if photo and photo.get("src"):
             return photo["src"]
-        return None
-
-    def _extract_url(self, soup: BeautifulSoup) -> str | None:
-        """Extract canonical URL for the author page.
-
-        Returns
-        -------
-        str or None
-            The canonical URL if found, None otherwise.
-        """
-        canonical = soup.find("link", rel="canonical")
-        if canonical and canonical.get("href"):
-            return canonical["href"]
-
-        og_url = soup.find("meta", property="og:url")
-        if og_url and og_url.get("content"):
-            return og_url["content"]
-
         return None

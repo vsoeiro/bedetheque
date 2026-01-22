@@ -1,11 +1,38 @@
-from abc import ABC, abstractmethod
-from typing import Generic, TypeVar
+"""
+Base scraper classes and protocols for bedetheque scrapers.
+
+This module defines the base scraper classes and optional protocols
+that scrapers can implement based on their capabilities.
+"""
+from abc import ABC
+from typing import Generic, TypeVar, Protocol, runtime_checkable
 
 from bedetheque.http import BedethequeSession
 from bedetheque.parsers.base import BaseParser
 
 T = TypeVar("T")
+T_co = TypeVar("T_co", covariant=True)
 
+
+# ============================================================================
+# Protocols (Interface Segregation)
+# ============================================================================
+
+@runtime_checkable
+class SupportsGetById(Protocol[T_co]):
+    """Protocol for scrapers that support fetching by numeric ID."""
+    async def get_by_id(self, id: int) -> T_co: ...
+
+
+@runtime_checkable
+class SupportsGetByLetter(Protocol[T_co]):
+    """Protocol for scrapers that support fetching by letter (A-Z)."""
+    async def get_by_letter(self, letter: str) -> list[T_co]: ...
+
+
+# ============================================================================
+# Base Scraper
+# ============================================================================
 
 class BaseScraper(ABC, Generic[T]):
     """
@@ -14,6 +41,10 @@ class BaseScraper(ABC, Generic[T]):
     Abstract class providing the foundation for entity scrapers
     that fetch and parse HTML from bedetheque.com.
 
+    Subclasses can optionally implement:
+    - SupportsGetById: if entities can be fetched by numeric ID
+    - SupportsGetByLetter: if entities can be listed by starting letter
+
     Parameters
     ----------
     session : BedethequeSession
@@ -21,6 +52,8 @@ class BaseScraper(ABC, Generic[T]):
     parser : BaseParser[T]
         The parser for extracting data from HTML.
     """
+
+    BASE_URL = "https://www.bedetheque.com"
 
     def __init__(self, session: BedethequeSession, parser: BaseParser[T]):
         self._session = session
@@ -50,20 +83,3 @@ class BaseScraper(ABC, Generic[T]):
         """
         html = await self._session.fetch_page(url)
         return self._parser.parse(html)
-
-    @abstractmethod
-    async def get_by_id(self, id: int) -> T:
-        """
-        Fetch entity by its ID.
-
-        Parameters
-        ----------
-        id : int
-            The unique identifier of the entity.
-
-        Returns
-        -------
-        T
-            The parsed domain object.
-        """
-        ...

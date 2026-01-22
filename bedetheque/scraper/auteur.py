@@ -1,12 +1,15 @@
+"""
+Scraper for author pages on bedetheque.com.
+"""
 from bedetheque.http import BedethequeSession
 from bedetheque.models import Auteur
 from bedetheque.parsers import AuteurParser
 from bedetheque.db.repositories.auteur import AuteurRepository
 
-from .base import BaseScraper
+from .base import BaseScraper, SupportsGetById
 
 
-class AuteurScraper(BaseScraper[Auteur]):
+class AuteurScraper(BaseScraper[Auteur], SupportsGetById[Auteur]):
     """
     Scraper for author pages on bedetheque.com.
     """

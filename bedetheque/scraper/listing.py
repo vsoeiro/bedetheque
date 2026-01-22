@@ -1,25 +1,25 @@
+"""
+Listing scrapers for bedetheque series and author lists.
+"""
 from typing import List
 
 from bedetheque.http import BedethequeSession
 from bedetheque.models import SerieListItem, AuteurListItem
 from bedetheque.parsers.listing import SerieListParser, AuteurListParser
 
-from .base import BaseScraper
+from .base import BaseScraper, SupportsGetByLetter
 
 
-class SerieListScraper(BaseScraper[List[SerieListItem]]):
+class SerieListScraper(BaseScraper[List[SerieListItem]], SupportsGetByLetter[SerieListItem]):
     """
     Scraper for retrieving lists of series.
+    
+    Implements SupportsGetByLetter to fetch series alphabetically.
+    Does NOT support get_by_id (listing scrapers work by letter).
     """
-
-    BASE_URL = "https://www.bedetheque.com"
 
     def __init__(self, session: BedethequeSession):
         super().__init__(session, SerieListParser())
-
-    async def get_by_id(self, id: int) -> List[SerieListItem]:
-        raise NotImplementedError("Listing scrapers do not support get_by_id")
-
 
     async def get_by_letter(self, letter: str) -> List[SerieListItem]:
         """
@@ -35,26 +35,21 @@ class SerieListScraper(BaseScraper[List[SerieListItem]]):
         List[SerieListItem]
             List of series matching the letter.
         """
-        # Ensure letter is uppercase, handle 0-9 if needed (usually '0' or specific number)
-        # Bedetheque uses 'bandes_dessinees_{LETTRE}.html'
         letter = letter.upper()
         url = f"{self.BASE_URL}/bandes_dessinees_{letter}.html"
         return await self.scrape(url)
 
 
-class AuteurListScraper(BaseScraper[List[AuteurListItem]]):
+class AuteurListScraper(BaseScraper[List[AuteurListItem]], SupportsGetByLetter[AuteurListItem]):
     """
     Scraper for retrieving lists of authors.
+    
+    Implements SupportsGetByLetter to fetch authors alphabetically.
+    Does NOT support get_by_id (listing scrapers work by letter).
     """
-
-    BASE_URL = "https://www.bedetheque.com"
 
     def __init__(self, session: BedethequeSession):
         super().__init__(session, AuteurListParser())
-
-    async def get_by_id(self, id: int) -> List[AuteurListItem]:
-        raise NotImplementedError("Listing scrapers do not support get_by_id")
-
 
     async def get_by_letter(self, letter: str) -> List[AuteurListItem]:
         """

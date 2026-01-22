@@ -5,6 +5,7 @@ from bs4 import BeautifulSoup
 
 from bedetheque.models.serie import Serie, Album
 from bedetheque.models.auteur import Auteur
+from bedetheque.utils import extract_id_from_url, extract_canonical_url, extract_og_image
 
 from .base import BaseParser
 
@@ -56,16 +57,22 @@ class SerieParser(BaseParser[ParsedSerieData]):
         """
         soup = BeautifulSoup(html, "lxml")
 
-        identifiant = self._extract_id(soup)
+        # Extract canonical URL and ID
+        url = extract_canonical_url(soup)
+        if url:
+            identifiant = extract_id_from_url(url, "serie")
+        else:
+            raise ValueError("Could not extract series ID from page")
+
+        # Extract other fields
         titre = self._extract_titre(soup)
         genre = self._extract_field(soup, "Genre")
         origine = self._extract_field(soup, "Origine")
         langue = self._extract_field(soup, "Langue")
         statut = self._extract_statut(soup)
-        tag_names = self._extract_tags(soup)  # Keep as strings
+        tag_names = self._extract_tags(soup)
         resume = self._extract_resume(soup)
         couverture = self._extract_couverture(soup)
-        url = self._extract_url(soup)
 
         # Parse albums with their authors
         from .album import AlbumParser
@@ -101,32 +108,7 @@ class SerieParser(BaseParser[ParsedSerieData]):
             albums=albums_data,
         )
 
-    def _extract_id(self, soup: BeautifulSoup) -> int:
-        """Extract series ID from page meta tags.
 
-        Returns
-        -------
-        int
-            The series unique identifier.
-
-        Raises
-        ------
-        ValueError
-            If the series ID cannot be extracted.
-        """
-        og_url = soup.find("meta", property="og:url")
-        if og_url and og_url.get("content"):
-            match = re.search(r"serie-(\d+)-", og_url["content"])
-            if match:
-                return int(match.group(1))
-
-        canonical = soup.find("link", rel="canonical")
-        if canonical and canonical.get("href"):
-            match = re.search(r"serie-(\d+)-", canonical["href"])
-            if match:
-                return int(match.group(1))
-
-        raise ValueError("Could not extract series ID from page")
 
     def _extract_titre(self, soup: BeautifulSoup) -> str:
         """Extract series title from page.
@@ -242,9 +224,10 @@ class SerieParser(BaseParser[ParsedSerieData]):
         str or None
             The cover image URL if found, None otherwise.
         """
-        og_img = soup.find("meta", property="og:image")
-        if og_img and og_img.get("content"):
-            return og_img["content"]
+        # First try og:image
+        og_img = extract_og_image(soup)
+        if og_img:
+            return og_img
 
         cover = soup.select_one(".couv img, .cover img, img[alt*='couverture']")
         if cover and cover.get("src"):
@@ -252,20 +235,3 @@ class SerieParser(BaseParser[ParsedSerieData]):
 
         return None
 
-    def _extract_url(self, soup: BeautifulSoup) -> str | None:
-        """Extract canonical URL for the series page.
-
-        Returns
-        -------
-        str or None
-            The canonical URL if found, None otherwise.
-        """
-        canonical = soup.find("link", rel="canonical")
-        if canonical and canonical.get("href"):
-            return canonical["href"]
-
-        og_url = soup.find("meta", property="og:url")
-        if og_url and og_url.get("content"):
-            return og_url["content"]
-
-        return None

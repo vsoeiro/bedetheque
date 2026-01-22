@@ -2,6 +2,7 @@ import re
 from typing import List
 from bs4 import BeautifulSoup, Tag
 from bedetheque.models.revue import Revue, RevueIssue, RevueListItem
+from bedetheque.utils import extract_labeled_fields, parse_dates
 from .base import BaseParser
 
 
@@ -52,16 +53,10 @@ class RevueParser(BaseParser[Revue]):
         dict[str, str]
             Dictionary of field names to values.
         """
-        infos = {}
         first_issue = soup.select_one("ul.infos")
         if first_issue:
-            for li in first_issue.select("li"):
-                label = li.find("label")
-                if label:
-                    key = label.get_text(strip=True).replace(" :", "").replace(":", "")
-                    value = li.get_text(strip=True).replace(label.get_text(strip=True), "").strip()
-                    infos[key] = value
-        return infos
+            return extract_labeled_fields(first_issue, "li")
+        return {}
 
 
 class RevueListParser(BaseParser[List[RevueListItem]]):
@@ -131,7 +126,7 @@ class RevueIssueParser(BaseParser[RevueIssue]):
         """
         identifiant = self._extract_id(element)
         titre, numero = self._extract_titre_numero(element)
-        infos = self._extract_infos_dict(element)
+        infos = extract_labeled_fields(element)
         
         # Extract creation date
         cree_le = infos.get("Créée le") or infos.get("Créé le")
@@ -212,23 +207,7 @@ class RevueIssueParser(BaseParser[RevueIssue]):
 
         return full_text, None
 
-    def _extract_infos_dict(self, element: Tag) -> dict[str, str]:
-        """Extract key-value pairs from the infos list.
 
-        Returns
-        -------
-        dict[str, str]
-            Dictionary of field names to values.
-        """
-        infos = {}
-        info_list = element.select("ul.infos li")
-        for li in info_list:
-            label = li.find("label")
-            if label:
-                key = label.get_text(strip=True).replace(" :", "").replace(":", "")
-                value = li.get_text(strip=True).replace(label.get_text(strip=True), "").strip()
-                infos[key] = value
-        return infos
 
     def _extract_sommaire(self, element: Tag) -> str | None:
         """Extract sommaire (table of contents) from issue element.
@@ -261,24 +240,7 @@ class RevueIssueParser(BaseParser[RevueIssue]):
         
         return None
 
-    def _extract_dates(self, raw_date: str | None) -> tuple[str | None, str | None]:
-        """Parse creation and modification dates from raw string.
 
-        Returns
-        -------
-        tuple[str | None, str | None]
-            Tuple of (created_date, modified_date).
-        """
-        if not raw_date:
-            return None, None
-
-        cree_le, modifie_le = raw_date, None
-        if "(modifié le " in raw_date:
-            parts = raw_date.split("(modifié le ")
-            cree_le = parts[0].strip()
-            modifie_le = parts[1].replace(")", "").strip()
-
-        return cree_le, modifie_le
 
     def _extract_couverture(self, element: Tag) -> str | None:
         """Extract cover image URL from issue element.
