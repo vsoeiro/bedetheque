@@ -1,33 +1,13 @@
 import re
 from typing import List, Tuple, Dict
-from dataclasses import dataclass
 from bs4 import BeautifulSoup
 
 from bedetheque.models.serie import Serie, Album
 from bedetheque.models.auteur import Auteur
+from bedetheque.models.dto import ParsedSerieData
 from bedetheque.utils import extract_id_from_url, extract_canonical_url, extract_og_image
 
 from .base import BaseParser
-
-
-@dataclass
-class ParsedSerieData:
-    """
-    Container for parsed series data before database persistence.
-
-    Attributes
-    ----------
-    serie : Serie
-        The parsed series entity.
-    tag_names : List[str]
-        Raw tag strings to be converted to Tag objects.
-    albums : List[Tuple[Album, Dict[str, List[Auteur]], List[str], List[int]]]
-        List of tuples containing (album, authors_by_role, info_names, composant_ids).
-    """
-
-    serie: Serie
-    tag_names: List[str]
-    albums: List[Tuple[Album, Dict[str, List[Auteur]], List[str], List[int]]]
 
 
 class SerieParser(BaseParser[ParsedSerieData]):

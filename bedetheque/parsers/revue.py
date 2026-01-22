@@ -3,7 +3,7 @@ from typing import List
 from bs4 import BeautifulSoup, Tag
 from bedetheque.models.revue import Revue, RevueIssue, RevueListItem
 from bedetheque.utils import extract_labeled_fields, parse_dates
-from .base import BaseParser
+from .base import BaseParser, SupportsParseElement
 
 
 class RevueParser(BaseParser[Revue]):
@@ -99,10 +99,8 @@ class RevueListParser(BaseParser[List[RevueListItem]]):
         return revues
 
 
-class RevueIssueParser(BaseParser[RevueIssue]):
-    """
-    Parser for individual revue issues.
-    """
+class RevueIssueParser(BaseParser[RevueIssue], SupportsParseElement[RevueIssue]):
+    """Parser for individual revue issues."""
 
     def parse(self, html: str) -> RevueIssue:
         soup = BeautifulSoup(html, "lxml")

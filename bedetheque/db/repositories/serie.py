@@ -7,7 +7,7 @@ from bedetheque.models.auteur import Auteur
 from bedetheque.models.tag import Tag, serie_tags
 from bedetheque.models.album_auteur import AlbumAuteur
 from bedetheque.models.album_info import Info, album_infos
-from bedetheque.parsers.serie import ParsedSerieData
+from bedetheque.models.dto import ParsedSerieData
 from .base import BaseRepository
 
 

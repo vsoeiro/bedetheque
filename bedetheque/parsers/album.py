@@ -6,10 +6,10 @@ from bedetheque.models.serie import Album
 from bedetheque.models.auteur import Auteur
 from bedetheque.utils import extract_labeled_fields, parse_dates
 
-from .base import BaseParser
+from .base import BaseParser, SupportsParseElement
 
 
-class AlbumParser(BaseParser[Album]):
+class AlbumParser(BaseParser[Album], SupportsParseElement[Tuple[Album, Dict[str, List[Auteur]], List[str], List[int]]]):
     """
     Parser for individual album blocks within a series page on bedetheque.com.
     
@@ -217,8 +217,6 @@ class AlbumParser(BaseParser[Album]):
                 info_strings.append(complete_msg)
         
         return info_strings
-
-
 
     def _extract_authors(self, element: Tag, role: str) -> List[Auteur]:
         """
