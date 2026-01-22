@@ -2,10 +2,8 @@ name: Scraping Worker
 
 on:
   schedule:
-    # Rodar a cada 30 minutos
     - cron: '*/30 * * * *'
   workflow_dispatch:
-    # Permitir disparar manualmente pelo painel do GitHub
 
 jobs:
   scrape:
