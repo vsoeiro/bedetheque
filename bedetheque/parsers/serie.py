@@ -1,29 +1,25 @@
+"""Parser for series pages on bedetheque.com."""
 import re
-from typing import List, Tuple, Dict
+from typing import List
 from bs4 import BeautifulSoup
 
-from bedetheque.models.serie import Serie, Album
-from bedetheque.models.auteur import Auteur
-from bedetheque.models.dto import ParsedSerieData
+from bedetheque.schemas import SerieSchema
 from bedetheque.utils import extract_id_from_url, extract_canonical_url, extract_og_image
 
 from .base import BaseParser
 
 
-class SerieParser(BaseParser[ParsedSerieData]):
+class SerieParser(BaseParser[SerieSchema]):
     """
     Parser for series pages on bedetheque.com.
 
     Extracts series information from HTML content including
-    title, genre, status, tags, and cover image.
-    
-    Returns ParsedSerieData containing the Serie entity and associated data
-    that needs to be persisted separately (tags, albums with authors).
+    title, genre, status, tags, albums, and cover image.
     """
 
-    def parse(self, html: str) -> ParsedSerieData:
+    def parse(self, html: str) -> SerieSchema:
         """
-        Parse series HTML page and return parsed data.
+        Parse series HTML page and return SerieSchema.
 
         Parameters
         ----------
@@ -32,8 +28,8 @@ class SerieParser(BaseParser[ParsedSerieData]):
 
         Returns
         -------
-        ParsedSerieData
-            Container with Serie, raw tag names, and albums with authors.
+        SerieSchema
+            The parsed series data with albums.
         """
         soup = BeautifulSoup(html, "lxml")
 
@@ -54,19 +50,19 @@ class SerieParser(BaseParser[ParsedSerieData]):
 
         from .album import AlbumParser
         album_parser = AlbumParser()
-        albums_data = []
+        albums = []
         album_list_ul = soup.select_one("ul.liste-albums")
-        
+
         if album_list_ul:
             album_elements = album_list_ul.find_all("li", recursive=False)
             for el in album_elements:
                 try:
-                    album, auteurs_by_role, info_names, composants_ids = album_parser.parse_element(el, identifiant)
-                    albums_data.append((album, auteurs_by_role, info_names, composants_ids))
+                    album_schema = album_parser.parse_element(el, identifiant)
+                    albums.append(album_schema)
                 except Exception:
                     continue
 
-        serie = Serie(
+        return SerieSchema(
             identifiant=identifiant,
             titre=titre,
             genre=genre or "Inconnu",
@@ -76,12 +72,8 @@ class SerieParser(BaseParser[ParsedSerieData]):
             resume=resume or "",
             couverture=couverture,
             url=url,
-        )
-
-        return ParsedSerieData(
-            serie=serie,
             tag_names=tag_names,
-            albums=albums_data,
+            albums=albums,
         )
 
     def _extract_titre(self, soup: BeautifulSoup) -> str:
@@ -119,7 +111,7 @@ class SerieParser(BaseParser[ParsedSerieData]):
         Parameters
         ----------
         field_name : str
-            The field label to search for (e.g., "Genre", "Origine").
+            The field label to search for.
 
         Returns
         -------
@@ -198,7 +190,6 @@ class SerieParser(BaseParser[ParsedSerieData]):
         str or None
             The cover image URL if found, None otherwise.
         """
-        # First try og:image
         og_img = extract_og_image(soup)
         if og_img:
             return og_img
@@ -208,4 +199,3 @@ class SerieParser(BaseParser[ParsedSerieData]):
             return cover["src"]
 
         return None
-

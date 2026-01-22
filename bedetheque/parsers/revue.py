@@ -1,17 +1,18 @@
+"""Parsers for revue pages on bedetheque.com."""
 import re
 from typing import List
 from bs4 import BeautifulSoup, Tag
-from bedetheque.models.revue import Revue, RevueIssue, RevueListItem
-from bedetheque.utils import extract_labeled_fields, parse_dates
+
+from bedetheque.schemas import RevueSchema, RevueIssueSchema, RevueListItem
+from bedetheque.utils import extract_labeled_fields
+
 from .base import BaseParser, SupportsParseElement
 
 
-class RevueParser(BaseParser[Revue]):
-    """
-    Parser for Revue metadata and list of issues.
-    """
+class RevueParser(BaseParser[RevueSchema]):
+    """Parser for Revue metadata and list of issues."""
 
-    def parse(self, html: str) -> Revue:
+    def parse(self, html: str) -> RevueSchema:
         """Parse raw HTML of a revue page.
 
         Parameters
@@ -21,28 +22,20 @@ class RevueParser(BaseParser[Revue]):
 
         Returns
         -------
-        Revue
-            The parsed revue entity.
+        RevueSchema
+            The parsed revue data.
         """
         soup = BeautifulSoup(html, "lxml")
-        
-        # Extract title from title tag or header
+
         title_tag = soup.find("title")
         titre = title_tag.get_text(strip=True) if title_tag else ""
-        
-        # Try to find number of issues in the page text if not in a specific tag
-        nb_numeros = 0
-        match_nb = re.search(r"(\d+) numéros?", soup.get_text(), re.I)
-        if match_nb:
-            nb_numeros = int(match_nb.group(1))
-            
+
         infos = self._extract_first_issue_infos(soup)
-        
-        return Revue(
+
+        return RevueSchema(
             titre=titre,
             editeur=infos.get("Editeur"),
             periodicite=infos.get("Périodicité"),
-            url="",
         )
 
     def _extract_first_issue_infos(self, soup: BeautifulSoup) -> dict[str, str]:
@@ -60,9 +53,7 @@ class RevueParser(BaseParser[Revue]):
 
 
 class RevueListParser(BaseParser[List[RevueListItem]]):
-    """
-    Parser for revue listing pages (e.g., liste_revues_A.html).
-    """
+    """Parser for revue listing pages."""
 
     def parse(self, html: str) -> List[RevueListItem]:
         """Parse revue listing HTML.
@@ -80,59 +71,60 @@ class RevueListParser(BaseParser[List[RevueListItem]]):
         soup = BeautifulSoup(html, "lxml")
         revues = []
 
-        # Find all revue links in the list
         for link in soup.find_all("a"):
             href = link.get("href", "")
             if "/revue-" in href:
                 parent = link.parent
                 text = parent.get_text() if parent else link.get_text()
-                
+
                 match = re.search(r"(\d+) num.ros?", text, re.I)
                 nb_issues = int(match.group(1)) if match else 0
-                
+
                 revues.append(RevueListItem(
                     titre=link.get_text(strip=True),
                     url=href if href.startswith("http") else f"https://www.bedetheque.com{href}",
                     nb_issues=nb_issues
                 ))
-        
+
         return revues
 
 
-class RevueIssueParser(BaseParser[RevueIssue], SupportsParseElement[RevueIssue]):
+class RevueIssueParser(BaseParser[RevueIssueSchema], SupportsParseElement[RevueIssueSchema]):
     """Parser for individual revue issues."""
 
-    def parse(self, html: str) -> RevueIssue:
+    def parse(self, html: str) -> RevueIssueSchema:
         soup = BeautifulSoup(html, "lxml")
         element = soup.select_one("div.revue-main") or soup.body
         return self.parse_element(element, "")
 
-    def parse_element(self, element: Tag, revue_id: str) -> RevueIssue:
+    def parse_element(self, element: Tag, parent_id: int | str) -> RevueIssueSchema:
         """Parse a BeautifulSoup Tag representing a revue issue.
 
         Parameters
         ----------
         element : Tag
             The BeautifulSoup Tag of the issue (div.revue-main).
-        revue_id : str
+        parent_id : int or str
             The ID (slug) of the parent revue.
 
         Returns
         -------
-        RevueIssue
-            The parsed revue issue entity.
+        RevueIssueSchema
+            The parsed revue issue data.
         """
+        revue_id = str(parent_id)
         identifiant = self._extract_id(element)
         titre, numero = self._extract_titre_numero(element)
         infos = extract_labeled_fields(element)
-        
-        # Extract creation date
-        cree_le = infos.get("Créée le") or infos.get("Créé le")
-        
-        # Extract sommaire - may be "Non précisé" or actual content
-        sommaire = self._extract_sommaire(element)
 
-        return RevueIssue(
+        cree_le = infos.get("Créée le") or infos.get("Créé le")
+        sommaire = self._extract_sommaire(element)
+        images = self._extract_images_supplementaires(element)
+
+        nb_pages_str = infos.get("Nb Pages")
+        nb_pages = int(nb_pages_str) if nb_pages_str and nb_pages_str.isdigit() else None
+
+        return RevueIssueSchema(
             identifiant=identifiant,
             revue_id=revue_id,
             titre=titre,
@@ -140,13 +132,14 @@ class RevueIssueParser(BaseParser[RevueIssue], SupportsParseElement[RevueIssue])
             parution=infos.get("Parution"),
             editeur=infos.get("Editeur"),
             periodicite=infos.get("Périodicité"),
-            nb_pages=int(infos.get("Nb Pages")) if infos.get("Nb Pages") and infos.get("Nb Pages").isdigit() else None,
+            nb_pages=nb_pages,
             reliure=infos.get("Reliure"),
             prix=infos.get("Prix"),
             estimation=infos.get("Estimation"),
             cree_le=cree_le,
             sommaire=sommaire,
-            couverture=self._extract_couverture(element)
+            couverture=self._extract_couverture(element),
+            images_supplementaires=images,
         )
 
     def _extract_id(self, element: Tag) -> int:
@@ -182,10 +175,6 @@ class RevueIssueParser(BaseParser[RevueIssue], SupportsParseElement[RevueIssue])
     def _extract_titre_numero(self, element: Tag) -> tuple[str, str | None]:
         """Extract title and number from issue element.
 
-        Format is always: #{numero}. {titre}
-        
-        Numero can be: 4804, 19/20, HS4, 2007supp, etc.
-
         Returns
         -------
         tuple[str, str | None]
@@ -196,9 +185,7 @@ class RevueIssueParser(BaseParser[RevueIssue], SupportsParseElement[RevueIssue])
             return "Sans titre", None
 
         full_text = titre_link.get_text(strip=True)
-        
-        # Match: #{numero}. {titre}
-        # Numero is anything between # and the first dot
+
         match = re.match(r"#?([^.]+)\.\s*(.*)", full_text)
         if match:
             return match.group(2).strip(), match.group(1).strip()
@@ -208,23 +195,18 @@ class RevueIssueParser(BaseParser[RevueIssue], SupportsParseElement[RevueIssue])
     def _extract_sommaire(self, element: Tag) -> str | None:
         """Extract sommaire (table of contents) from issue element.
 
-        The sommaire appears in the 'div.autres' section with an 'em' label.
-        It may contain 'Non précisé' or actual content text.
-
         Parameters
         ----------
         element : Tag
-            The BeautifulSoup Tag of the issue (div.revue-main).
+            The BeautifulSoup Tag of the issue.
 
         Returns
         -------
         str or None
-            The sommaire text if found (including 'Non précisé'), None otherwise.
+            The sommaire text if found, None otherwise.
         """
-        # Sommaire is in div.autres > p > em (label) + text
         autres = element.select_one("div.autres")
         if autres:
-            # Find paragraph containing sommaire
             for p in autres.find_all("p"):
                 em = p.find("em")
                 if em:
@@ -233,7 +215,7 @@ class RevueIssueParser(BaseParser[RevueIssue], SupportsParseElement[RevueIssue])
                         full_text = p.get_text(strip=True)
                         sommaire = full_text.replace(label_text, "").strip()
                         return sommaire if sommaire else None
-        
+
         return None
 
     def _extract_couverture(self, element: Tag) -> str | None:
@@ -244,7 +226,6 @@ class RevueIssueParser(BaseParser[RevueIssue], SupportsParseElement[RevueIssue])
         str or None
             The cover image URL if found, None otherwise.
         """
-        # Cover is usually in revue-side or album-main's siblings
         parent = element.parent if element.name == "div" and "revue-main" in element.get("class", []) else element
         img_link = parent.select_one("div.couv a.browse-couvertures") or parent.select_one("div.couv a")
         if img_link and img_link.get("href"):
@@ -258,14 +239,10 @@ class RevueIssueParser(BaseParser[RevueIssue], SupportsParseElement[RevueIssue])
     def _extract_images_supplementaires(self, element: Tag) -> list[str]:
         """Extract additional image URLs from the verso section.
 
-        The verso section (div.revue-verso) appears as a previous sibling
-        of the revue-main element, containing links to additional images
-        like back covers (browse-versos) and sample pages (browse-planches).
-
         Parameters
         ----------
         element : Tag
-            The BeautifulSoup Tag of the issue (div.revue-main).
+            The BeautifulSoup Tag of the issue.
 
         Returns
         -------
@@ -273,9 +250,7 @@ class RevueIssueParser(BaseParser[RevueIssue], SupportsParseElement[RevueIssue])
             List of additional image URLs.
         """
         images = []
-        
-        # revue-verso is a previous sibling of revue-main
-        # Look backwards through siblings to find it
+
         for sibling in element.previous_siblings:
             if hasattr(sibling, 'get') and sibling.get('class'):
                 classes = sibling.get('class', [])
@@ -286,6 +261,5 @@ class RevueIssueParser(BaseParser[RevueIssue], SupportsParseElement[RevueIssue])
                         if href:
                             images.append(href)
                     break
-        
-        return images
 
+        return images

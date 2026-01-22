@@ -1,9 +1,10 @@
+"""Parsers for listing pages on bedetheque.com."""
 import re
 from typing import List
 
 from bs4 import BeautifulSoup
 
-from bedetheque.models import SerieListItem, AuteurListItem
+from bedetheque.schemas import SerieListItem, AuteurListItem
 from bedetheque.parsers.base import BaseParser
 
 

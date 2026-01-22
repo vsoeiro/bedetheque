@@ -1,37 +1,41 @@
+"""Parser for album blocks within series pages on bedetheque.com."""
 import re
 from bs4 import BeautifulSoup, Tag
-from typing import Dict, List, Tuple
+from typing import List
 
-from bedetheque.models.serie import Album
-from bedetheque.models.auteur import Auteur
+from bedetheque.schemas import AlbumSchema, AuteurSchema
 from bedetheque.utils import extract_labeled_fields, parse_dates
 
 from .base import BaseParser, SupportsParseElement
 
 
-class AlbumParser(BaseParser[Album], SupportsParseElement[Tuple[Album, Dict[str, List[Auteur]], List[str], List[int]]]):
+class AlbumParser(BaseParser[AlbumSchema], SupportsParseElement[AlbumSchema]):
     """
-    Parser for individual album blocks within a series page on bedetheque.com.
-    
-    Returns Album (SQLAlchemy), a dict of authors by role, and a list of info strings
-    for separate persistence.
+    Parser for individual album blocks within a series page.
+
+    Returns AlbumSchema with all album data including authors by role,
+    info strings, and component album IDs.
     """
 
-    def parse(self, html: str) -> Tuple[Album, Dict[str, List[Auteur]], List[str], List[int]]:
+    def parse(self, html: str) -> AlbumSchema:
         """
         Parse raw HTML of a single album block.
-        
+
+        Parameters
+        ----------
+        html : str
+            The raw HTML content.
+
         Returns
         -------
-        Tuple[Album, Dict[str, List[Auteur]], List[str], List[int]]
-            The album, a dictionary of authors by role, list of info strings,
-            and list of component album IDs (for integral albums).
+        AlbumSchema
+            The parsed album data.
         """
         soup = BeautifulSoup(html, "lxml")
         element = soup.find("li", class_=lambda x: x and "album" in x) or soup.body
         return self.parse_element(element, 0)
 
-    def parse_element(self, element: Tag, identifiant_serie: int) -> Tuple[Album, Dict[str, List[Auteur]], List[str], List[int]]:
+    def parse_element(self, element: Tag, parent_id: int | str) -> AlbumSchema:
         """
         Parse a BeautifulSoup Tag representing an album block.
 
@@ -39,27 +43,26 @@ class AlbumParser(BaseParser[Album], SupportsParseElement[Tuple[Album, Dict[str,
         ----------
         element : Tag
             The BeautifulSoup Tag of the album (usually an <li>).
-        identifiant_serie : int
-            The ID of the series this album belongs to.
+        parent_id : int or str
+            The ID of the parent series.
 
         Returns
         -------
-        Tuple[Album, Dict[str, List[Auteur]], List[str], List[int]]
-            The album, a dictionary of authors by role (scenario, dessin, couleurs, lettrage),
-            list of info strings (e.g., "Edition originale", "Cette fiche est complète"),
-            and list of component album IDs (for integral albums).
+        AlbumSchema
+            The parsed album data with authors, infos, and component IDs.
         """
+        identifiant_serie = int(parent_id) if parent_id else 0
         identifiant = self._extract_id(element)
         titre, numero = self._extract_titre_numero(element)
-        
+
         infos = extract_labeled_fields(element)
-        
+
         auteurs_by_role = {
-            "scenario": self._extract_authors(element, "Scénario") or [],
-            "dessin": self._extract_authors(element, "Dessin") or [],
-            "couleurs": self._extract_authors(element, "Couleurs") or [],
-            "lettrage": self._extract_authors(element, "Lettrage") or [],
-            "couverture": self._extract_authors(element, "Couverture") or [],
+            "scenario": self._extract_authors(element, "Scénario"),
+            "dessin": self._extract_authors(element, "Dessin"),
+            "couleurs": self._extract_authors(element, "Couleurs"),
+            "lettrage": self._extract_authors(element, "Lettrage"),
+            "couverture": self._extract_authors(element, "Couverture"),
         }
 
         cree_le_raw = infos.get("Créé le")
@@ -70,7 +73,10 @@ class AlbumParser(BaseParser[Album], SupportsParseElement[Tuple[Album, Dict[str,
         depot_legal = self._clean_depot_legal(infos.get("Dépot légal"))
         composants_ids = self._extract_composants_ids(element)
 
-        album = Album(
+        planches_str = infos.get("Planches")
+        planches = int(planches_str) if planches_str and planches_str.isdigit() else None
+
+        return AlbumSchema(
             identifiant=identifiant,
             identifiant_serie=identifiant_serie,
             titre=titre,
@@ -81,7 +87,7 @@ class AlbumParser(BaseParser[Album], SupportsParseElement[Tuple[Album, Dict[str,
             editeur=infos.get("Editeur"),
             format=infos.get("Format"),
             isbn=infos.get("ISBN"),
-            planches=int(infos.get("Planches")) if infos.get("Planches") and infos.get("Planches").isdigit() else None,
+            planches=planches,
             poids=infos.get("Poids"),
             cycle=cycle,
             info_edition=infos.get("Info édition"),
@@ -89,9 +95,10 @@ class AlbumParser(BaseParser[Album], SupportsParseElement[Tuple[Album, Dict[str,
             modifie_le=modifie_le,
             collection=infos.get("Collection"),
             couverture=self._extract_couverture(element),
+            auteurs_by_role=auteurs_by_role,
+            info_strings=info_strings,
+            composants_ids=composants_ids,
         )
-
-        return album, auteurs_by_role, info_strings, composants_ids
 
     def _extract_id(self, element: Tag) -> int:
         """Extract album ID from the element.
@@ -215,35 +222,40 @@ class AlbumParser(BaseParser[Album], SupportsParseElement[Tuple[Album, Dict[str,
             complete_msg = "Cette fiche est complète"
             if complete_msg not in info_strings:
                 info_strings.append(complete_msg)
-        
+
         return info_strings
 
-    def _extract_authors(self, element: Tag, role: str) -> List[Auteur]:
+    def _extract_authors(self, element: Tag, role: str) -> List[AuteurSchema]:
         """
-        Extract authors for a given role, returning SQLAlchemy Auteur objects.
-        
-        Issue 4: Handles multiple authors per role. Authors can appear either:
-        1. Multiple <a> links within the same <li> element
-        2. Consecutive <li> elements where subsequent ones have empty labels
+        Extract authors for a given role, returning AuteurSchema objects.
+
+        Parameters
+        ----------
+        element : Tag
+            The album element.
+        role : str
+            The role label (e.g., "Scénario", "Dessin").
+
+        Returns
+        -------
+        List[AuteurSchema]
+            List of author schemas for this role.
         """
         authors = []
         info_items = element.select("ul.infos li")
         found_role = False
-        
+
         for li in info_items:
             label = li.find("label")
             label_text = label.get_text(strip=True) if label else ""
-            
-            # Check if this li starts the role section
+
             if role in label_text:
                 found_role = True
             elif found_role and label_text and label_text not in ["", " "]:
-                # We've hit a new role, stop collecting authors
                 break
             elif not found_role:
                 continue
-            
-            # If we're in the role section, extract all author links
+
             for author_link in li.find_all("a"):
                 href = author_link.get("href", "")
                 match = re.search(r"auteur-(\d+)-", href)
@@ -255,16 +267,16 @@ class AlbumParser(BaseParser[Album], SupportsParseElement[Tuple[Album, Dict[str,
                         nom, prenom = parts[0].strip(), parts[1].strip()
                     else:
                         nom, prenom = full_name, None
-                    
-                    # Avoid duplicates
+
                     if not any(a.identifiant == identifiant for a in authors):
-                        authors.append(Auteur(
+                        url = href if href.startswith("http") else f"https://www.bedetheque.com{href}"
+                        authors.append(AuteurSchema(
                             identifiant=identifiant,
                             nom=nom,
                             prenom=prenom,
-                            url=href if href.startswith("http") else f"https://www.bedetheque.com{href}"
+                            url=url,
                         ))
-        
+
         return authors
 
     def _extract_couverture(self, element: Tag) -> str | None:
@@ -283,36 +295,28 @@ class AlbumParser(BaseParser[Album], SupportsParseElement[Tuple[Album, Dict[str,
     def _extract_composants_ids(self, element: Tag) -> List[int]:
         """
         Extract component album IDs for integral albums.
-        
-        Integral albums contain a section with text "Albums composant l'intégrale :"
-        followed by links to the component albums. The album ID is extracted from
-        the href URL pattern like "/BD-...-959.html".
-        
+
         Returns
         -------
         List[int]
             List of component album IDs, empty if not an integral album.
         """
         composants_ids = []
-        
-        # Look for the "Albums composant l'intégrale :" text
+
         em_tag = element.find("em", string=re.compile("Albums composant l'intégrale", re.I))
         if not em_tag:
             return composants_ids
-        
-        # Get the parent paragraph containing the component links
+
         parent = em_tag.parent
         if not parent:
             return composants_ids
-        
-        # Find all links that look like album links
+
         for link in parent.find_all("a", href=True):
             href = link.get("href", "")
-            # Album URLs end with "-{id}.html" pattern
             match = re.search(r"-(\d+)\.html$", href)
             if match:
                 album_id = int(match.group(1))
                 if album_id not in composants_ids:
                     composants_ids.append(album_id)
-        
+
         return composants_ids
