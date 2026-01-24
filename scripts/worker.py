@@ -21,8 +21,13 @@ from bedetheque.db.repositories.auteur import AuteurRepository
 from bedetheque.db.repositories.serie import SerieRepository
 from bedetheque.db.repositories.revue import RevueRepository
 
+from dotenv import load_dotenv
+
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
+
+# Load local env vars before reading settings
+load_dotenv()
 
 BATCH_SIZE = int(os.getenv("BATCH_SIZE", "20"))
 MAX_RETRIES = 3
