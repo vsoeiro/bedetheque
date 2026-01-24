@@ -20,3 +20,8 @@ wheels/
 .coverage
 .pytest_cache/
 htmlcov/
+
+# Windows Service
+services/.github_token
+services/nssm.exe
+services/*.log

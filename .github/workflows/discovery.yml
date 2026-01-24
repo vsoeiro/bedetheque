@@ -1,9 +1,6 @@
 name: Entity Discovery
 
 on:
-  schedule:
-    # Rodar uma vez por semana (Domingo à meia-noite)
-    - cron: '0 0 * * 0'
   workflow_dispatch:
 
 jobs:

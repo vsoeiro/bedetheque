@@ -1,12 +1,6 @@
 name: Scraping Worker
 
 on:
-  push:
-    branches: [master]
-    paths:
-      - '.github/workflows/worker.yml'
-  schedule:
-    - cron: '0,30 * * * *'
   workflow_dispatch:
 
 jobs:
@@ -32,5 +26,5 @@ jobs:
       env:
         DATABASE_URL: ${{ secrets.DATABASE_URL }}
         REQUESTS_PER_SECOND: 2
-        BATCH_SIZE: 15
+        BATCH_SIZE: 200
       run: uv run python scripts/worker.py
