@@ -172,9 +172,10 @@ class SerieRepository(BaseRepository[Serie]):
             )
             for composant_id in composant_ids:
                 try:
-                    await self._session.execute(
-                        insert(album_composants).values(integral_id=integral_id, album_id=composant_id)
-                    )
+                    async with self._session.begin_nested():
+                        await self._session.execute(
+                            insert(album_composants).values(integral_id=integral_id, album_id=composant_id)
+                        )
                 except Exception:
                     pass
         
