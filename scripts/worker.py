@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 # Load local env vars before reading settings
 load_dotenv()
 
-BATCH_SIZE = int(os.getenv("BATCH_SIZE", "20"))
+BATCH_SIZE = int(os.getenv("BATCH_SIZE", "200"))
 MAX_RETRIES = 3
 
 async def process_batch(session: BedethequeSession, db: Database):
