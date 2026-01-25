@@ -79,8 +79,8 @@ async def process_batch(session: BedethequeSession, db: Database):
                 job.processed_at = datetime.utcnow()
                 logger.info(f"Successfully processed: {job.url}")
             except Exception as e:
+                await db_session.rollback() # Rollback immediately to clear aborted transaction
                 logger.error(f"Error processing {job.url}: {e}")
-                await db_session.rollback() # Rollback the failed transaction
                 
                 job.retries += 1
                 job.last_error = str(e)
